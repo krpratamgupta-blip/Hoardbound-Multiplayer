@@ -108,6 +108,7 @@
     c.save();drawChasm(c,t,s===1?lanes:null);c.restore();
     c.save();drawWilds(c,t,s===0?lanes:null);c.restore();
     c.save();drawDragons(c,t,won?{win:true,age,wins}:s===2?lanes:null,p?.hero);c.restore();
+    c.save();drawBridgeLandings(c,t);c.restore();
     if(!p||members.some(v=>v.status==='playing')){
       const stage=p?.stage??0;
       rows[stage].forEach((y,i)=>marker(gates[stage]+8,y,t,!party&&p&&near(p)===i))
@@ -138,6 +139,11 @@
     const hit=s===2?fx?.u>.585&&fx.u<.665:fx?.u>.5&&fx.u<.74;
     const shake=fx?.fail&&hit?round(2*sin(t*65)):0;
     g.drawImage(tile,offset,0,dest.width,270,0,shake,dest.width,270);
+    // Extend the outer row into the narrow strip exposed by screen shake.
+    if(shake){
+      const h=Math.abs(shake);
+      g.drawImage(tile,offset,shake>0?0:269,dest.width,1,0,shake>0?0:270-h,dest.width,h);
+    }
   }
   // Moonlit alpine silhouettes behind the framed map.
   function sky(canvas){
