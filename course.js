@@ -1,0 +1,163 @@
+(() => {
+  const {rows,gates,near,clamp}=H;
+  const {sin,cos,floor,round}=Math, limit=x=>clamp(x,0,1);
+  // Paint a single uninterrupted world. Cropping happens only on the final blit.
+  const tile=document.createElement('canvas');tile.width=960;tile.height=270;
+  const c=tile.getContext('2d');c.imageSmoothingEnabled=false;
+  const r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(round(x),round(y),w,h)};
+  const dust=(x,y,a='#fffcd5')=>{r(x-2,y,5,1,a);r(x,y-2,1,5,a);r(x,y,1,1,'#fffcce')};
+  function marker(x,y,t,selected){
+    y=y-13+round(1.4*sin(t*3));
+    const ink='#311a32',fill=selected?'#51f5bb':'#ffbf49';
+    for(let j=-6;j<=6;j++){
+      let w=6-Math.abs(j);
+      r(x-w-1,y+j,w*2+3,2,ink);
+      if(w>=1)r(x-w+1,y+j,2*w-1,1,fill);
+      if(w>=3)r(x-w+3,y+j,2*w-5,1,selected?'#147762':'#9f4c2c')
+    }
+    r(x-2,y-2,1,5,'#fffec6');r(x-1,y-1,1,3,'#fffec6');r(x,y,1,1,'#fffec6')
+  }
+  const hollow=(x,y,t)=>{for(let i=0;i<16;i++){let a=i*.3927;r(x+cos(a)*11,y+sin(a)*4,2,1,sin(t*4+i)>.2?'#fff9b8':'#f9bd51')}};
+  function fxAt(p,now){
+    if(!p||p.pick<0||p.status!=='crossing')return null;
+    const u=limit((now-p.start)/p.span);
+    return {i:p.pick,u,fail:p.fail}
+  }
+  function player(p,t,fx,walk){
+    let x=p.x,y=p.y,scale=1,face=p.face;
+    if(fx){
+      let {i,u,fail}=fx;const s=p.stage;
+      x=gates[s];y=rows[s][i];face='right';walk=true;
+      if(!fail){
+        if(s===2){
+          x=636+218*limit(u/.72)+10*limit((u-.72)/.17)+6*limit((u-.89)/.11);
+          // Skirt the sleeping guardian's forepaws, then rejoin the stairs.
+          y+=round(25*sin(Math.PI*limit((x-650)/201)))+(135-y)*limit((u-.72)/.17)+16*limit((u-.89)/.11)
+        }else x+=(s===0?224:238)*u
+      }else{
+        const stop=[215,480][s],mid=.50;
+        x+=(stop-x)*limit(u/mid);
+        if(u>=mid){
+          walk=false;
+          if(s===1){y+=Math.pow((u-.5)*3,2)*94;scale=limit(1-(u-.55)*3)}
+          if(s===0){scale=limit(1-(u-.57)*6.25);y+=6*(1-scale)}
+        }
+      }
+      if(s===1&&i===0)y+=sin(Math.PI*limit((x-367)/222))*6;
+      if(s===0&&!fail)y+=sin(u*2*Math.PI)*3;
+    }
+    if(fx&&p.offset){x+=p.offset*10;y+=p.offset*6}
+    x=round(x);y=round(y);
+    if(!fx&&p.seat==null){hollow(x,y,t);marker(x,y-21,t,true)}
+    r(x-8,y-2,17,4,'#1a132e77');r(x-5,y-3,11,6,'#1a112a45');
+    if(p.seat!=null&&scale>.4){
+      const color=H.colors[p.seat];
+      for(let k=0;k<24;k++){const a=k*Math.PI/12;r(x+cos(a)*10,y+sin(a)*3,2,1,color)}
+    }
+    c.save();c.translate(x,y);c.scale(scale,scale);drawHero(c,0,0,face,walk,t,p.hero);c.restore();
+    if(p.seat!=null&&scale>.55){
+      const label='P'+(p.seat+1)+' '+p.name.slice(0,10);
+      c.save();c.font='bold 8px monospace';c.textAlign='center';c.textBaseline='middle';
+      const w=round(c.measureText(label).width)+6,dy=y-34;
+      r(x-round(w/2),dy-6,w,11,'#180d29ed');r(x-round(w/2),dy-6,w,1,H.colors[p.seat]);
+      c.fillStyle=H.colors[p.seat];c.fillText(label,x,dy);c.restore()
+    }
+  }
+  function celebration(t,u){
+    // Reserve the east end of the map for the pot and the winning hero.
+    if(u<.23)return;
+    c.save();c.globalAlpha*=limit((u-.23)*4)*limit((2.9-u)*3);
+    for(let i=0;i<9;i++){
+      let v=(u*1.4+i*.411)%1,ox=(71+133*i)%785,oy=30+(i*91)%165;
+      for(let j=0;j<16;j++){
+        let a=j*Math.PI/8,x=ox+cos(a)*48*v,y=oy+sin(a)*46*v+16*v*v;
+        if(v<.85)r(x,y,v<.5?3:1,2,['#fff7d9','#f9bc43','#66fff2','#ff7085'][i%4])
+      }
+    }
+    for(let i=0;i<48;i++){
+      let x=(i*167+sin(t*4+i)*14)%820,y=((i*101+u*410)%330)-15,w=1+round(1.5+1.5*sin(t*9+i));
+      r(x-1,y-1,w+2,7,'#a54927');r(x,y,w,5,'#ffce46');r(x,y,1,4,'#fff8af')
+    }
+    c.restore();
+  }
+  function ghost(v,t,x,y){
+    const color=H.colors[v.seat];
+    y=round(y+3*sin(4*t+v.seat));x=round(x);
+    c.save();c.globalAlpha=.8;
+    for(let j=-6;j<=7;j++){
+      const width=j<0?round(Math.sqrt(36-j*j)):6;
+      r(x-width-1,y+j,width*2+3,2,'#1b1132');r(x-width,y+j,width*2+1,1,color)
+    }
+    for(let j=0;j<3;j++)r(x-6+j*5,y+7,3,2+round(sin(t*7+j)),color);
+    for(const dx of [-3,2])r(x+dx,y-1,2,3,'#261437');
+    c.restore()
+  }
+  function paint(dest,p,now,until,offset,walking,party=null){
+    const t=now/1000,fx=fxAt(p,now),s=p?.stage;
+    const finish=!!p&&['lost','won','removed'].includes(p.status);
+    const age=finish?(now-p.end)/1000:0;
+    const restoring=finish&&until-now<3900;
+    const won=p?.status==='won'&&!restoring;
+    const members=party||(p?[p]:[]);
+    const effects=members.filter(v=>v.status==='crossing'&&now>=v.start).map(v=>({...fxAt(v,now),actor:v}));
+    const lanes=rows[s??0].map((_,i)=>{
+      const group=effects.filter(v=>v.i===i),fails=group.filter(v=>v.fail);
+      return fails.length?{...fails[0],victims:fails.map(f=>f.actor)}:group[0]
+    }).filter(Boolean);
+    const wins=members.filter(v=>v.status==='won');
+    c.save();drawChasm(c,t,s===1?lanes:null);c.restore();
+    c.save();drawWilds(c,t,s===0?lanes:null);c.restore();
+    c.save();drawDragons(c,t,won?{win:true,age,wins}:s===2?lanes:null,p?.hero);c.restore();
+    if(!p||members.some(v=>v.status==='playing')){
+      const stage=p?.stage??0;
+      rows[stage].forEach((y,i)=>marker(gates[stage]+8,y,t,!party&&p&&near(p)===i))
+    }
+    const ghosts=members.filter(v=>v.status==='ghost');
+    for(const v of members){
+      if(['ghost','won','lost','removed'].includes(v.status))continue;
+      const effect=fxAt(v,now);
+      if(v.stage===2&&effect?.fail&&now>=v.start)continue;
+      player(v,t,effect,v.walking??walking)
+    }
+    for(const v of ghosts){
+      const path=effects.find(f=>!f.fail)||effects[0];
+      if(path)ghost(v,t,gates[s]+[224,238,218][s]*path.u-v.seat*11,rows[s][path.i]-25);
+      else ghost(v,t,v.x,v.y-10)
+    }
+    if(s===0)for(const effect of lanes)wildsFront(c,t,effect);
+    if(won)celebration(t,age);
+    if(restoring){
+      const u=limit(1-(until-now)/3900),x=u*1200-120;
+      for(let i=0;i<110;i++){
+        const y=i*31%270,w=x+13*sin(y/16+u*8);
+        r(w-85,y,105,3,'#fff4a323');r(w-24,y,23,3,'#ffdb625a');r(w-4,y,7,3,'#ffffcfac');
+        if(i%3===0)dust(w-((i*17+u*175)%120),y)
+      }
+    }
+    const g=dest.getContext('2d');g.imageSmoothingEnabled=false;
+    const hit=s===2?fx?.u>.585&&fx.u<.665:fx?.u>.5&&fx.u<.74;
+    const shake=fx?.fail&&hit?round(2*sin(t*65)):0;
+    g.drawImage(tile,offset,0,dest.width,270,0,shake,dest.width,270);
+  }
+  // Moonlit alpine silhouettes behind the framed map.
+  function sky(canvas){
+    const g=canvas.getContext('2d');canvas.width=640;canvas.height=380;
+    let seed=7;const dice=n=>{seed=seed*48271%2147483647;return floor(seed/2147483647*n)};
+    const z=g.createLinearGradient(0,0,0,380);
+    ['#13152d','#352753','#663861','#311e3b','#121329'].forEach((color,i)=>z.addColorStop(i/4,color));
+    g.fillStyle=z;g.fillRect(0,0,640,380);
+    for(let i=0;i<330;i++){
+      const x=dice(640),y=dice(220);g.fillStyle=['#ffffdfaa','#ffd59066','#9788c988'][i%3];g.fillRect(x,y,1,1);
+      if(i%19===0){g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}
+    }
+    for(let j=0;j<4;j++){
+      g.fillStyle=['#4c315c','#312346','#211c38','#11142a'][j];
+      for(let x=0;x<640;x++){
+        let y=floor(119+43*j+25*sin(x/40+j)+13*cos(x/13+j)+8*sin(x/9)+dice(5));
+        g.fillRect(x,y,1,380-y);
+        if(j>=2&&dice(8)===0){const h=dice(38)+5;for(let k=0;k<h;k++){let w=floor(k/5+k%7/3);g.fillRect(x-w,y-h+k,2*w+1,1)}}
+      }
+    }
+  }
+  window.HoardArt={paint,sky}
+})();

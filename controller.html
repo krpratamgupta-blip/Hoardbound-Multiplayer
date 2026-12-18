@@ -1,0 +1,33 @@
+<!doctype html><html lang="en" data-mode="phone"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hoardbound Multiplayer • Adventurer</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="phone">
+  <canvas data-logo aria-label="Hoardbound" role="img"></canvas>
+  <div class="ornament">Party console · Up to 4</div>
+  <section id="identity" class="paper">
+    <form id="join">
+      <label for="name">Your name</label>
+      <input id="name" autocomplete="off" required maxlength="16" placeholder="Enter a nickname" enterkeyhint="done">
+      <label>Choose your hero</label>
+      <div class="picker" id="choices"></div>
+      <p id="cost">Play together on the host screen.<br>Entry · 2 coins &nbsp; / &nbsp; Treasure · 10 coins</p>
+      <button class="gold wide" type="submit" id="enlist">Join the party</button>
+    </form>
+  </section>
+  <section id="control" hidden>
+    <div class="profile"><canvas width="48" height="48" id="portrait"></canvas><div><b id="tag"></b><small id="status"></small></div><em id="badge"></em></div>
+    <section class="paper" id="message" aria-live="polite"><div id="chapter" class="eyebrow"></div><h2 id="mission"></h2><p id="sub"></p>
+      <div id="routes" hidden></div><small id="timer" hidden></small>
+      <button id="again" class="wide gold" hidden>Join again</button>
+    </section>
+    <div id="pad" hidden>
+      <div class="compass" id="joy" aria-label="Movement joystick"><div class="rose"></div><i id="nub"></i></div>
+      <div class="actWell"><button id="act" aria-label="Action">A</button><span>Lock in</span></div>
+    </div>
+    <p class="tip" id="look">Watch the world on the big screens</p>
+  </section>
+  <p id="warning" role="status"></p>
+</main>
+<script src="heroes.js"></script><script src="common.js"></script><script src="controller.js"></script>
+</body></html>

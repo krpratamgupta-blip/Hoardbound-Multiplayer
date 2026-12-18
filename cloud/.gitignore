@@ -1,0 +1,6 @@
+/.wrangler/
+/pages.mjs
+/.private/
+/.dev.vars
+/.env
+/node_modules/

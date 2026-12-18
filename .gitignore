@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.private/
+.env
+.env.*
+.dev.vars*
+host.dat
+*.log
