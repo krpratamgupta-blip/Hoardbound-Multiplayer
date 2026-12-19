@@ -13,6 +13,7 @@ assert.equal(phone.status,200);
 const playerCookie=cookie(phone);
 const phoneHtml=await phone.text();
 assert.ok(phoneHtml.includes('data-mode="phone"')&&!phoneHtml.includes('id="map"'));
+assert.ok(phoneHtml.includes('Treasure · 5 coins'));
 for(const path of ['/right','/watch','/practice']){
   const doc=await (await get(path)).text();
   assert.ok(doc.includes('id="map"')&&!doc.includes('id="operator"'));
@@ -62,7 +63,7 @@ try{
   const q=await pad('join/'+i+'/Tester'+i);
   const cmd='approve/'+q.code+'/'+q.ticket;
   assert.equal(await pad(cmd),null);
-  const state=await desk(cmd);ids.push(state.party[i].id)
+  const state=await desk(cmd);assert.equal(state.party[i].prize,5);ids.push(state.party[i].id)
  }
  const table=await desk('table');
  assert.equal(table.slots,0);

@@ -45,7 +45,7 @@
       case 'ghost':a='Ghost · 0 coins';b='Follow the party';c='You can drift with the joystick while your friends choose.';break;
       case 'playing':a='Chapter '+(p.stage+1)+' / 3';b=stages[p.stage];c=hint(p);navigator.vibrate?.(65);break;
       case 'crossing':a=stages[p.stage];b=paths[p.stage][p.pick];c='Watch your hero on the big screen…';break;
-      case 'won':a='Treasure claimed';b='10 coins';c='Show your name and run '+p.id+' to the host.';navigator.vibrate?.([60,70,100]);break;
+      case 'won':a='Treasure claimed';b=p.coins+' coins';c='Show your name and run '+p.id+' to the host.';navigator.vibrate?.([60,70,100]);break;
       case 'lost':a='Adventure over';b='0 coins';c='Fallen at '+paths[p.fell][p.fallenPath]+'.';break;
       default:a='Back at camp';b='Turn closed';c='You can join the party again.'
     }

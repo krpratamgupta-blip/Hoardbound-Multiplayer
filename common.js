@@ -110,5 +110,5 @@
     for(let [x,y,j] of dots){rect(x,y,3,3,['#fffdc6','#ffeb91','#ffdf70','#ffcb51','#ffac3e','#ffba44','#ffda63'][j]);if(!j)rect(x,y,3,1,'#fffbe3')}
   }
   document.querySelectorAll('[data-logo]').forEach(logo);
-  window.H={colors:['#61f3cf','#ffae58','#ee94ff','#87baff'], $,names,roles,rows,paths,gates,left,stages,near,hint,api,code,escape,portrait,picker,pilot,clamp}
+  window.H={prize:5,colors:['#61f3cf','#ffae58','#ee94ff','#87baff'], $,names,roles,rows,paths,gates,left,stages,near,hint,api,code,escape,portrait,picker,pilot,clamp}
 })();

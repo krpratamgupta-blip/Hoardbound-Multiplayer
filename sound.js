@@ -203,7 +203,7 @@
     }
     if (p.status === 'won') {
       H.coinArrivals.forEach((mark,i) => {
-        if (hit(mark)) bell(t, [74,78,81,86,90,81,86,90,93,98][i], .045, .24);
+        if (hit(mark)) bell(t, [74,78,81,86,93][i], .045, .24);
       });
       if (hit(H.crownAt + .1)) bell(t, 86, .065, .51);
     }

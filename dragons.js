@@ -723,8 +723,8 @@
   const smooth=v=>{v=unit(v);return v*v*(3-2*v)};
   const hop=v=>{v=unit(v);return 4*v*(1-v)};
   // Each arrival is also a note in the victory melody (sound.js).
-  H.coinArrivals=Array.from({length:10},(_,i)=>1.5+i*.084);
-  H.crownAt=H.coinArrivals[9]+.04;
+  H.coinArrivals=Array.from({length:H.prize},(_,i)=>1.5+i*.756/(H.prize-1));
+  H.crownAt=H.coinArrivals.at(-1)+.04;
   let vessel;
   function doubloon(x,y,turn){
     const w=round(5*abs(cos(turn)));
@@ -802,10 +802,11 @@
       if(v.seat!=null)r(px-6,hy+1,13,2,H.colors[v.seat])
     });
     for(let i=0;i<H.coinArrivals.length;i++){
-      const start=.23+i*.031,arrival=H.coinArrivals[i];
+      const fraction=i/(H.coinArrivals.length-1);
+      const start=.23+fraction*.279,arrival=H.coinArrivals[i];
       const a=unit((age-start)/.48),b=unit(1+(age-arrival)/.37);
       if(age<start)continue;
-      const angle=PI*(1.07+.86*i/9);
+      const angle=PI*(1.07+.86*fraction);
       const ax=895+55*cos(angle),ay=81+48*sin(angle);
       const from=109-19*hop((start-.22)/.58);
       const xx=914+(ax-914)*smooth(a)+(871-ax)*smooth(b);

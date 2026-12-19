@@ -281,7 +281,7 @@ html:not(.dual) .open #stage{margin-left:344px}
       <div class="legend"><small id="chapter"></small><strong id="objective"></strong></div>
       <div id="keys"><kbd>WASD</kbd> Move <kbd>SPACE</kbd> Action</div>
       <div id="connection"></div>
-      <div class="loot"><span class="coin"></span><strong>10</strong><small>Treasure</small></div>
+      <div class="loot"><span class="coin"></span><strong>5</strong><small>Treasure</small></div>
     </div>
   </section>
   <section id="solo"><label for="nickname">Your name</label><input id="nickname" maxlength="16" placeholder="Adventurer" autocomplete="off"><div id="picks" class="picker"></div></section>
@@ -293,7 +293,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   <div class="eyebrow">Field guide</div><h2>Find the dragon’s gold</h2>
   <p>Steer your hero to a gold marker with the joystick, arrow keys or WASD. Press A on your phone or Space on the PC to take that route. On the PC you can also click a path to walk to its marker.</p>
   <p>Two of three wild paths are safe. Choose wood or stone. One bridge holds. Only one guardian stays asleep. Will you pass the troll, the dragon or the minotaur? The routes change each adventure. The chance of reaching the pot is 1 in 9.</p>
-  <p id="rules">Up to four heroes start together. Tap a private path on your phone, then press A to lock it. Everyone reveals together. After 45 seconds the game picks for you. Each hero has separate safe paths. A fall turns you into a ghost. Entry is 2 coins each and every finisher earns 10 coins.</p>
+  <p id="rules">Up to four heroes start together. Tap a private path on your phone, then press A to lock it. Everyone reveals together. After 45 seconds the game picks for you. Each hero has separate safe paths. A fall turns you into a ghost. Entry is 2 coins each and every finisher earns 5 coins.</p>
   <button class="gold wide" id="close">Back to the world</button>
 </dialog>
 <script>// Hand-drawn sprite masks. Pair rows start at the centre seam and run outwards.
@@ -1261,7 +1261,7 @@ html:not(.dual) .open #stage{margin-left:344px}
     for(let [x,y,j] of dots){rect(x,y,3,3,['#fffdc6','#ffeb91','#ffdf70','#ffcb51','#ffac3e','#ffba44','#ffda63'][j]);if(!j)rect(x,y,3,1,'#fffbe3')}
   }
   document.querySelectorAll('[data-logo]').forEach(logo);
-  window.H={colors:['#61f3cf','#ffae58','#ee94ff','#87baff'], $,names,roles,rows,paths,gates,left,stages,near,hint,api,code,escape,portrait,picker,pilot,clamp}
+  window.H={prize:5,colors:['#61f3cf','#ffae58','#ee94ff','#87baff'], $,names,roles,rows,paths,gates,left,stages,near,hint,api,code,escape,portrait,picker,pilot,clamp}
 })();
 </script><script>// Hoardbound • Windmill Hollow and the three wild roads
 (() => {
@@ -2782,8 +2782,8 @@ html:not(.dual) .open #stage{margin-left:344px}
   const smooth=v=>{v=unit(v);return v*v*(3-2*v)};
   const hop=v=>{v=unit(v);return 4*v*(1-v)};
   // Each arrival is also a note in the victory melody (sound.js).
-  H.coinArrivals=Array.from({length:10},(_,i)=>1.5+i*.084);
-  H.crownAt=H.coinArrivals[9]+.04;
+  H.coinArrivals=Array.from({length:H.prize},(_,i)=>1.5+i*.756/(H.prize-1));
+  H.crownAt=H.coinArrivals.at(-1)+.04;
   let vessel;
   function doubloon(x,y,turn){
     const w=round(5*abs(cos(turn)));
@@ -2861,10 +2861,11 @@ html:not(.dual) .open #stage{margin-left:344px}
       if(v.seat!=null)r(px-6,hy+1,13,2,H.colors[v.seat])
     });
     for(let i=0;i<H.coinArrivals.length;i++){
-      const start=.23+i*.031,arrival=H.coinArrivals[i];
+      const fraction=i/(H.coinArrivals.length-1);
+      const start=.23+fraction*.279,arrival=H.coinArrivals[i];
       const a=unit((age-start)/.48),b=unit(1+(age-arrival)/.37);
       if(age<start)continue;
-      const angle=PI*(1.07+.86*i/9);
+      const angle=PI*(1.07+.86*fraction);
       const ax=895+55*cos(angle),ay=81+48*sin(angle);
       const from=109-19*hop((start-.22)/.58);
       const xx=914+(ax-914)*smooth(a)+(871-ax)*smooth(b);
@@ -3373,7 +3374,7 @@ html:not(.dual) .open #stage{margin-left:344px}
     }
     if (p.status === 'won') {
       H.coinArrivals.forEach((mark,i) => {
-        if (hit(mark)) bell(t, [74,78,81,86,90,81,86,90,93,98][i], .045, .24);
+        if (hit(mark)) bell(t, [74,78,81,86,93][i], .045, .24);
       });
       if (hit(H.crownAt + .1)) bell(t, 86, .065, .51);
     }
@@ -3446,7 +3447,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   function advance(t){
     if(p.status==='crossing'&&t>=p.start+p.span){
       if(p.fail||p.stage===2){
-        p={...p,status:p.fail?'lost':'won',end:t,coins:p.fail?0:10};until=t+6800
+        p={...p,status:p.fail?'lost':'won',end:t,coins:p.fail?0:H.prize};until=t+6800
       }else{
         p={...p,status:'playing',pick:-1,stage:p.stage+1,x:p.stage===0?333:605};
         driver.sync(p,true)
@@ -3474,7 +3475,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   layout();
   if(solo){
     picker($('picks'),h=>{choice=h;if(p&&(p.stage!==0||p.status!=='playing'))note(names[h]+' will join next turn.')});
-    text('rules','Practice is free. You can earn 10 practice coins by reaching the pot. A fresh adventure begins after the world restores.');
+    text('rules','Practice is free. You can earn 5 practice coins by reaching the pot. A fresh adventure begins after the world restores.');
     fresh()
   }else show('solo',false);
   async function read(){
@@ -3598,7 +3599,7 @@ html:not(.dual) .open #stage{margin-left:344px}
     if(key!==partyKey){
       partyKey=key;
       $('party').innerHTML=team.map(v=>{
-        const status={ready:'Ready',countdown:'Ready',playing:'Choosing',locked:'Locked',crossing:paths[stage][v.pick],ghost:'Ghost',lost:'0 coins',won:'10 coins'}[v.status];
+        const status={ready:'Ready',countdown:'Ready',playing:'Choosing',locked:'Locked',crossing:paths[stage][v.pick],ghost:'Ghost',lost:'0 coins',won:v.coins+' coins'}[v.status];
         return '<span style="--tint:'+H.colors[v.seat]+'">P'+(v.seat+1)+' '+H.escape(v.name)+'<small>'+H.escape(status)+'</small></span>'
       }).join('');
       for(const id of tracks.keys())if(!team.some(q=>q.id===id))tracks.delete(id)
@@ -3606,7 +3607,8 @@ html:not(.dual) .open #stage{margin-left:344px}
     show('celebrate',final&&!restoring);
     if(final&&!restoring){
       text('outcome',won.length?won.map(v=>v.name).join(' · '):'Party defeated');
-      text('award',won.length?'10 coins'+(won.length>1?' each':''):'0 coins')
+      const varied=won.some(v=>v.coins!==won[0].coins);
+      text('award',varied?won.reduce((sum,v)=>sum+v.coins,0)+' coins total':(won[0]?.coins||0)+' coins'+(won.length>1?' each':''))
     }
     const focus=won[0]||members.find(v=>v.status==='crossing'&&v.fail&&v.start<=n)||members.find(v=>v.status!=='ghost')||null;
     music.update(focus,n);

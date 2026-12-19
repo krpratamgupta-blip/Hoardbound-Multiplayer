@@ -31,7 +31,7 @@
   function advance(t){
     if(p.status==='crossing'&&t>=p.start+p.span){
       if(p.fail||p.stage===2){
-        p={...p,status:p.fail?'lost':'won',end:t,coins:p.fail?0:10};until=t+6800
+        p={...p,status:p.fail?'lost':'won',end:t,coins:p.fail?0:H.prize};until=t+6800
       }else{
         p={...p,status:'playing',pick:-1,stage:p.stage+1,x:p.stage===0?333:605};
         driver.sync(p,true)
@@ -59,7 +59,7 @@
   layout();
   if(solo){
     picker($('picks'),h=>{choice=h;if(p&&(p.stage!==0||p.status!=='playing'))note(names[h]+' will join next turn.')});
-    text('rules','Practice is free. You can earn 10 practice coins by reaching the pot. A fresh adventure begins after the world restores.');
+    text('rules','Practice is free. You can earn 5 practice coins by reaching the pot. A fresh adventure begins after the world restores.');
     fresh()
   }else show('solo',false);
   async function read(){
@@ -183,7 +183,7 @@
     if(key!==partyKey){
       partyKey=key;
       $('party').innerHTML=team.map(v=>{
-        const status={ready:'Ready',countdown:'Ready',playing:'Choosing',locked:'Locked',crossing:paths[stage][v.pick],ghost:'Ghost',lost:'0 coins',won:'10 coins'}[v.status];
+        const status={ready:'Ready',countdown:'Ready',playing:'Choosing',locked:'Locked',crossing:paths[stage][v.pick],ghost:'Ghost',lost:'0 coins',won:v.coins+' coins'}[v.status];
         return '<span style="--tint:'+H.colors[v.seat]+'">P'+(v.seat+1)+' '+H.escape(v.name)+'<small>'+H.escape(status)+'</small></span>'
       }).join('');
       for(const id of tracks.keys())if(!team.some(q=>q.id===id))tracks.delete(id)
@@ -191,7 +191,8 @@
     show('celebrate',final&&!restoring);
     if(final&&!restoring){
       text('outcome',won.length?won.map(v=>v.name).join(' · '):'Party defeated');
-      text('award',won.length?'10 coins'+(won.length>1?' each':''):'0 coins')
+      const varied=won.some(v=>v.coins!==won[0].coins);
+      text('award',varied?won.reduce((sum,v)=>sum+v.coins,0)+' coins total':(won[0]?.coins||0)+' coins'+(won.length>1?' each':''))
     }
     const focus=won[0]||members.find(v=>v.status==='crossing'&&v.fail&&v.start<=n)||members.find(v=>v.status!=='ghost')||null;
     music.update(focus,n);

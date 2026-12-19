@@ -36,7 +36,7 @@ for(const rolls of routes)for(const picks of routes){
  team(1);g.team[0].routes=rolls;
  for(const choice of picks){lock(0,choice);if(advance().phase==='results')break}
  const win=rolls[0]!==picks[0]&&rolls[1]===picks[1]&&rolls[2]===picks[2];
- assert.equal(phone(0).coins,win?10:0);assert.equal(desk('table').due.length,win?1:0);
+ assert.equal(phone(0).coins,win?5:0);assert.equal(desk('table').due.length,win?1:0);
  wins+=Number(win);cases++
 }
 assert.equal(wins,36);
@@ -69,7 +69,7 @@ assert.ok(phone(0,'1/1/move/343/80/down'));assert.equal(phone(0,'1/1/cross0'),nu
 for(let i=1;i<4;i++)lock(i,0);
 assert.equal(screen().party[1].fail,true);assert.equal(screen().party[2].fail,false);
 advance();lock(2,0);lock(3,0);advance();
-assert.deepEqual(screen().party.map(p=>p.coins),[0,0,10,10]);
+assert.deepEqual(screen().party.map(p=>p.coins),[0,0,5,5]);
 assert.equal(desk('table').due.length,2);assert.equal(desk('clear/4').due.length,2);
 assert.equal(desk('given/3').due.length,1);assert.equal(desk('given/3'),null);
 now+=7400;assert.equal(screen().phase,'lobby');assert.equal(desk('table').slots,4);
@@ -77,6 +77,15 @@ assert.equal(phone(2,'join/1/Return').status,'waiting');
 team(4);g.team.forEach(p=>p.routes=[1,0,0]);
 for(let i=0;i<3;i++){for(let j=0;j<4;j++)lock(j,0);advance()}
 assert.equal(desk('table').due.length,4);
+assert.equal(desk('table').due.reduce((total,p)=>total+p.coins,0),20);
+team(2);
+g.team.forEach(p=>p.routes=[1,0,0]);
+delete g.team[0].prize;
+g=new Game(structuredClone(g.snapshot()));
+for(let i=0;i<3;i++){lock(0,0);lock(1,0);advance()}
+assert.deepEqual(screen().party.map(p=>p.coins),[10,5]);
+assert.deepEqual(desk('clear/2').due.map(p=>p.coins),[5,10]);
+assert.deepEqual(desk('given/1').due.map(p=>p.coins),[5]);
 team(2);lock(0,1);const p=phone(1);
 assert.ok(desk('kick/'+p.code+'/'+p.id+'/playing/0/'+p.ticket));assert.equal(screen().phase,'reveal');
 team(4);now+=46000;assert.equal(screen().phase,'reveal');assert.ok(screen().party.every(p=>p.auto));

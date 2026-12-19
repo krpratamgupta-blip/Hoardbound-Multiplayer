@@ -34,7 +34,8 @@ export class Game{
  admit(p){
   if(!this.slots||!p||p.status!=='waiting'||!this.online(p))return false;
   p.seat=[0,1,2,3].find(i=>!this.team.some(v=>v.seat===i));
-  Object.assign(p,{id:this.s.nextRun++,status:'ready',y:63+p.seat*48});
+  // Lock in the advertised prize when the host collects the entry.
+  Object.assign(p,{id:this.s.nextRun++,status:'ready',y:63+p.seat*48,prize:5});
   this.s.party.push(p.code);this.dirty=true;return true
  }
  phase(name,ms){
@@ -77,7 +78,8 @@ export class Game{
  }
  record(p,status){
   const s=this.s;
-  Object.assign(p,{status,coins:status==='won'?10:0,end:this.t});
+  // Players already admitted before this update were promised ten coins.
+  Object.assign(p,{status,coins:status==='won'?(p.prize??10):0,end:this.t});
   delete p.routes;
   s.results.unshift({...this.view(p),order:++s.finished,given:false,time:new Date(this.t).toISOString().slice(11,19)+' UTC'});
   s.results=s.results.filter((r,i)=>i<40||(r.coins&&!r.given));

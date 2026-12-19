@@ -21,14 +21,14 @@ window.addEventListener('DOMContentLoaded',()=>{
     previous=t.phase;
     $('teamTitle').textContent='Party · '+t.party.length+' / 4';
     $('teamPhase').textContent='Round '+t.round;
-    const labels={ready:'Ready',playing:'Choosing',countdown:'Starting',locked:'Locked',crossing:'Crossing',ghost:'Ghost',lost:'0 coins',won:'10 coins'};
-    put('live',t.party.map(v=>row(v,'<span style="color:'+H.colors[v.seat]+'">P'+(v.seat+1)+'</span> · '+(v.online?labels[v.status]:'Offline')+' · '+stages[v.stage],['crossing','won','lost'].includes(v.status)?'':kick(v))).join('')||'<p>Admit up to four players, then start together.</p>');
+    const labels={ready:'Ready',playing:'Choosing',countdown:'Starting',locked:'Locked',crossing:'Crossing',ghost:'Ghost',lost:'0 coins'};
+    put('live',t.party.map(v=>row(v,'<span style="color:'+H.colors[v.seat]+'">P'+(v.seat+1)+'</span> · '+(v.status==='won'?v.coins+' coins':v.online?labels[v.status]:'Offline')+' · '+stages[v.stage],['crossing','won','lost'].includes(v.status)?'':kick(v))).join('')||'<p>Admit up to four players, then start together.</p>');
     $('launch').hidden=!lobby;
     $('launch').disabled=!t.party.length||t.party.some(v=>!v.online);
     $('launch').textContent=t.party.some(v=>!v.online)?'Waiting for reconnect':t.party.length?'Start with '+t.party.length+' player'+(t.party.length===1?'':'s'):'Waiting for players';
     put('waiting',t.waiting.sort((a,b)=>a.ticket-b.ticket).map(v=>row(v,t.slots?'Collect 2 coins':lobby?'Party full':'Next adventure', (t.slots?button('approve/'+v.code+'/'+v.ticket,'Admit','gold'):'')+kick(v))).join('')||'<p>No adventurers waiting.</p>');
     $('collect').hidden=!t.due.length;
-    put('due',t.due.map(v=>row(v,'Run '+v.id+' · 10 coins',button('given/'+v.id,'Given','gold'))).join(''));
+    put('due',t.due.map(v=>row(v,'Run '+v.id+' · '+v.coins+' coins',button('given/'+v.id,'Given','gold'))).join(''));
     put('history',t.history.map(v=>row(v,v.time+' · Run '+v.id,v.status==='removed'?'Removed':v.coins+' coins')).join('')||'<p>No completed adventures.</p>');
     $('pc').hidden=!lobby||!t.slots||p.status==='ready';
     $('localButton').disabled=!t.slots;
@@ -49,7 +49,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   panel.onclick=e=>{
     const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;if(!cmd||!table)return;
     if(cmd.startsWith('kick/'))ask(cmd,'Remove adventurer?','This closes their turn without awarding treasure.','Remove');
-    else if(cmd.startsWith('given/'))ask(cmd,'Treasure handed over?','Confirm you gave 10 coins for run '+cmd.split('/')[1]+'.','Mark given');
+    else if(cmd.startsWith('given/')){
+      const prize=table.due.find(v=>v.id===Number(cmd.split('/')[1]));
+      if(prize)ask(cmd,'Treasure handed over?','Confirm you gave '+prize.coins+' coins for run '+prize.id+'.','Mark given')
+    }
     else push(cmd)
   };
   $('launch').onclick=()=>{if(table)push('start/'+table.round+'/'+table.party.map(v=>v.id).join(','))};
