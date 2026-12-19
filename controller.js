@@ -22,11 +22,14 @@
     $('badge').style.color=H.colors[p.seat]||'';
     $('routes').hidden=!play;
     $('timer').hidden=!play;
+    $('timeTrack').hidden=!play;
+    $('message').dataset.state=p.status;
+    $('pad').classList.toggle('drifting',ghost);
     if(play){
       $('routes').innerHTML=paths[p.stage].map((label,i)=>'<button type="button" data-path="'+i+'">'+label.split(' the ').pop()+'</button>').join('');
       for(const btn of $('routes').children)btn.onclick=()=>{
         selected=+btn.dataset.path;
-        if(stick.pos&&stick.pos.x<H.gates[p.stage]-26)stick.point(H.gates[p.stage],stick.pos.y,false)
+        if(stick.pos&&stick.pos.x<H.gates[p.stage]-26)stick.approach(selected)
       }
     }
     $('pad').hidden=!play&&!(ghost&&p.phase==='play');
@@ -71,27 +74,48 @@
     const b=$('joy').getBoundingClientRect(),x=e.clientX-b.x-b.width/2,y=e.clientY-b.y-b.height/2,
       lim=b.width*.27,d=Math.max(lim,Math.hypot(x,y));
     $('nub').style.transform='translate('+x/d*lim+'px,'+y/d*lim+'px)';
-    if(stick.pos)stick.steer(x/d,y/d)
+    if(stick.pos){
+      if(Math.hypot(x,y)>lim*.16)selected=-1;
+      stick.steer(x/d,y/d)
+    }
   }
   function release(e){if(e&&contact!==e.pointerId)return;contact=null;$('nub').style.transform='';stick.halt()}
   const joy=$('joy');
   joy.onpointerdown=e=>{if(contact!==null)return;contact=e.pointerId;joy.setPointerCapture(contact);drag(e)};
   joy.onpointermove=drag;joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=release;
-  $('act').onclick=()=>{if(p?.status==='playing'&&stick.action(selected>=0?selected:near(stick.pos)))navigator.vibrate?.(30);else if(stick.pos){$('sub').textContent='Move closer to a gold marker';navigator.vibrate?.([25,70,25])}};
+  $('act').onclick=()=>{
+    if(p?.status!=='playing'||!stick.pos||stick.committed)return;
+    if(stick.action(selected>=0?selected:near(stick.pos)))navigator.vibrate?.(30);
+    else if(selected>=0){stick.approach(selected,true);navigator.vibrate?.(30)}
+    else navigator.vibrate?.([25,70,25])
+  };
   window.addEventListener('blur',()=>release());
   document.addEventListener('visibilitychange',()=>{release();next=0});
   function frame(t){
     stick.tick((t-prev)/1000,t);prev=t;
     if(!submitting&&!stick.busy&&!reading&&t>=next)read();
-    if(stick.pos){
-      if(p.status==='ghost')return;
+    // Ghosts still need to poll, move and receive the results and replay button.
+    if(stick.pos&&p.status==='playing'){
       const index=selected>=0?selected:near(stick.pos);
       const close=index>=0&&stick.pos.x>=H.gates[p.stage]-26;
-      const s=close?'Press A to lock '+paths[p.stage][index]:selected>=0?'Walking to the gate…':'Steer to a marker or tap a private choice.';
-      for(const btn of $('routes').children)btn.setAttribute('aria-pressed',+btn.dataset.path===index);
-      $('timer').textContent=Math.max(0,Math.ceil((p.deadline-performance.now()-clock)/1000))+'s · Random choice at zero';
+      const s=stick.committed?'Locking in…':stick.queued?'Locking at the gate…':close?'Press A to lock '+paths[p.stage][index]:selected>=0?'Press A to lock when you arrive':'Steer to a marker or tap a private choice.';
+      for(const btn of $('routes').children){
+        const pressed=String(+btn.dataset.path===index);
+        if(btn.getAttribute('aria-pressed')!==pressed)btn.setAttribute('aria-pressed',pressed)
+      }
+      const left=Math.max(0,p.deadline-t-clock);
+      const countdown=Math.ceil(left/1000)+'s · Random choice at zero';
+      const fill=Math.min(1,Math.ceil(left/100)/450);
+      if($('timeFill').dataset.tick!==String(fill)){
+        $('timeFill').dataset.tick=fill;
+        $('timeFill').style.transform='scaleX('+fill+')';
+        $('timeTrack').classList.toggle('low',left<8000)
+      }
+      if($('timer').textContent!==countdown)$('timer').textContent=countdown;
       if($('sub').textContent!==s)$('sub').textContent=s;
-      $('act').classList.toggle('ready',close)
+      $('act').classList.toggle('ready',close||selected>=0);
+      const disabled=stick.committed||stick.queued;
+      if($('act').disabled!==disabled)$('act').disabled=disabled;
     }
     requestAnimationFrame(frame)
   }

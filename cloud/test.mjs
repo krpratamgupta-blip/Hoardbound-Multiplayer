@@ -20,7 +20,7 @@ function team(n){
 function lock(i,j){
  const p=phone(i),base=p.id+'/'+p.stage+'/';
  assert.equal(p.status,'playing');
- assert.ok(phone(i,base+'move/'+[109,367,636][p.stage]+'/135/right'));
+ assert.ok(phone(i,base+'move/'+[109,367,636][p.stage]+'/'+p.y+'/right'));
  assert.ok(phone(i,base+'cross'+j));
  assert.equal(phone(i,base+'cross'+j),null);
 }
@@ -40,6 +40,19 @@ for(const rolls of routes)for(const picks of routes){
  wins+=Number(win);cases++
 }
 assert.equal(wins,36);
+team(2);
+g.team.forEach(p=>p.routes=[1,0,0]);
+const original=phone(0);
+assert.equal(phone(0,'1/0/move/74/70/right/cross1'),null);
+assert.equal(phone(0).x,original.x);
+assert.equal(phone(0,'1/0/move/109/70/right/cross0').status,'locked');
+assert.equal(screen().party[0].pick,-1);
+assert.equal(phone(0,'1/0/move/109/70/right/cross1'),null);
+lock(1,0);advance();
+assert.deepEqual(g.team.map(p=>[p.x,p.y]),[[329,52],[337,58]]);
+assert.equal(phone(0,'1/1/move/367/82/right/cross2'),null);
+assert.equal(phone(0).x,329);
+assert.equal(phone(0,'1/1/move/367/82/right/cross1').status,'locked');
 team(4);
 const extra=phone(4,'join/2/Extra');assert.equal(desk('approve/'+extra.code+'/'+extra.ticket),null);
 g.team.forEach((p,i)=>p.routes=[[0,0,0],[1,1,0],[1,0,0],[2,0,0]][i]);

@@ -1,6 +1,7 @@
 // The gap between the screens is the deepest part of the ravine.
 (() => {
   let wall;
+  const decks=[];
   const floor=Math.floor,sin=Math.sin;
   const box=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)};
   function gorge(){
@@ -91,9 +92,22 @@
         const f=sin(t*11+i)*2;r(x,y,3,2,'#161334');r(x-3,y+f,3,1,'#14122a');r(x+3,y+f,3,1,'#14122a')
       }
     }
-    const ink='#24192e';
     for(let j=0;j<2;j++){
       const y=[82,188][j],a=fx?.find(v=>v.i===j);
+      // Keep intact decks as transparent sprites. A collapse still animates
+      // each plank or block separately, including across the screen seam.
+      if(a?.fail&&a.u>.49){deck(c,j,y,a);continue}
+      if(!decks[j]){
+        const image=document.createElement('canvas');
+        image.width=232;image.height=84;
+        const g=image.getContext('2d');g.translate(-363,24-y);
+        deck(g,j,y);decks[j]=image
+      }
+      c.drawImage(decks[j],363,y-24)
+    }
+  };
+  function deck(c,j,y,a){
+      const r=(...args)=>box(c,...args),ink='#24192e';
       const fall=k=>a?.fail?Math.max(0,(a.u-.49)*4.9-Math.abs(k-13)*.083):0;
       const sag=k=>Math.round(sin(k*Math.PI/27)*6);
       if(j)stoneBridge(c,y,a?.fail,a?.u);
@@ -114,8 +128,7 @@
         }
         c.restore();
       }
-    }
-  };
+  }
 
   // The cliff tiles mask falling planks, but the bridge ends sit on both banks.
   // Paint these after the terrain and before the route markers and players.

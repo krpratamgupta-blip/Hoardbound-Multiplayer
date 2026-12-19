@@ -72,7 +72,7 @@ try{
  await Promise.all(pads.map((pad,i)=>pad(ids[i]+'/0/move/109/135/right')));
  const again=await connect('phone',playerCookie);
  assert.equal((await again('state')).id,ids[0]);
- await pads[0](ids[0]+'/0/cross2');
+ await pads[0](ids[0]+'/0/move/109/135/right/cross2');
  const hidden=await east('view');assert.equal(hidden.party[0].status,'locked');assert.equal(hidden.party[0].pick,-1);
  assert.equal((await again('state')).pick,2);
  await Promise.all(pads.slice(1).map((pad,i)=>pad(ids[i+1]+'/0/cross'+i)));

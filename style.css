@@ -21,6 +21,11 @@ p{line-height:1.45;color:#e1d1d3;font-size:.94rem}
 a{color:#9be2cf;text-underline-offset:3px;word-break:break-all}
 h2{font-size:1.65rem}
 #sky{position:fixed;width:100%;height:100%;inset:0;z-index:-3;pointer-events:none}
+#meteors{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.dual #meteors{display:none}
+#meteors i{position:absolute;top:0;left:30%;opacity:0;width:6vw;height:2px;background:linear-gradient(90deg,#fff6be,transparent);animation:meteor 12s linear infinite}
+#meteors i+i{left:87%;animation-delay:5s;animation-duration:15s}
+@keyframes meteor{0%{transform:translate(0,-2vh) rotate(-28deg);opacity:0}2%{opacity:1}8%,100%{transform:translate(-18vw,15vh) rotate(-28deg);opacity:0}}
 #stage{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,38px);padding:18px 2.5vw}
 .banner,.tools,.trail,.trail span,.information,.bar,.profile,.row,.loot,#solo,.picker,.ornament,.actWell,#pad,.rightSetup{display:flex;align-items:center}
 .banner{width:100%;justify-content:space-between;position:relative;max-width:1920px}
@@ -72,7 +77,9 @@ kbd{display:inline-block;background:#1d1629;border:1px solid #846377;box-shadow:
 #solo canvas{width:44px}
 #party{margin-top:6px;color:#fff1d1;letter-spacing:.025em}
 #celebrate,#alert{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(160deg,#3b2349f5,#18122df5);border:2px solid #ffd47e;outline:4px solid #190e2c;box-shadow:0 10px 30px #150b1f99;color:var(--gold);text-align:center;padding:18px 32px;width:max-content;max-width:90%;z-index:4;pointer-events:none}
-#celebrate{animation:pop .24s ease-out}
+#celebrate{animation:pop .32s cubic-bezier(.17,.8,.23,1.25);border-radius:8px;box-shadow:inset 0 0 0 4px #784255,0 10px 30px #150b1f99}
+#celebrate:before,#celebrate:after{content:'';position:absolute;top:calc(50% - 6px);width:12px;height:12px;background:#ffda6b;border:2px solid #814031;transform:rotate(45deg);box-shadow:inset 0 0 0 2px #ffeea8}
+#celebrate:before{left:-9px}#celebrate:after{right:-9px}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
 #award{font-size:clamp(28px,5vw,64px);text-shadow:0 4px #883636}
 #alert{position:fixed;bottom:8px;top:auto;transform:translateX(-50%);padding:9px 20px;font-weight:600;z-index:12}
@@ -219,6 +226,19 @@ html:not(.dual) .open #stage{margin-left:344px}
 #routes button{flex:1;min-width:0;font-size:clamp(11px,3vw,15px);padding:9px 2px;min-height:46px;overflow-wrap:anywhere}
 #routes button[aria-pressed=true]{background:#ffcc5f;color:#32172e;box-shadow:0 3px #b85227}
 #timer{color:#ffda88;font-weight:600}
+#timeTrack{margin:10px 8px 0;background:#161020;height:5px;overflow:hidden;border-radius:3px}
+#timeFill{height:100%;background:var(--mint);transform-origin:left;transition:transform .1s linear}
+#timeTrack.low #timeFill{background:#ff8a61}
+#pad.drifting .actWell{visibility:hidden}
+#message[data-state=locked],#message[data-state=won]{border-color:var(--mint)}
+#message[data-state=ghost]{border-color:#bda6ff}
+#message[data-state=won] h2{font-size:2.3rem;color:#ffdf83;text-shadow:0 3px #9e4c31}
+#routes button[aria-pressed=true],.picker button[aria-pressed=true]{animation:press .2s ease-out}
+@keyframes press{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){
+  #meteors{display:none}
+  #celebrate,#routes button[aria-pressed=true],.picker button[aria-pressed=true]{animation:none}
+}
 #party{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:100%}
 #party span{padding:7px 11px;background:#21132ee6;border:1px solid var(--tint);border-radius:6px;color:var(--tint);font-weight:700}
 #party small{margin-left:8px;color:#fff3d4;font-size:.82rem}

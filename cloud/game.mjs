@@ -44,8 +44,14 @@ export class Game{
   this.s.stage=i;
   this.phase('play',45000);
   for(const p of this.team){
-   Object.assign(p,{status:p.status==='ghost'?'ghost':'playing',stage:i,x:left[i]+10+p.seat*3,
-    y:63+p.seat*48,face:'right',pick:-1,start:0,span:0,moved:this.t,fail:false,auto:false})
+   // Let survivors keep walking from the end of their lane instead of
+   // teleporting vertically to their seat at every new chapter.
+   const landed=i>0&&p.status==='crossing';
+   const spread=landed?(p.offset||0):0;
+   const y=landed?rows[i-1][p.pick]+Math.round(spread*6):63+p.seat*48;
+   const x=landed?(i===1?333:605)+Math.round(spread*8):left[i]+10+p.seat*3;
+   Object.assign(p,{status:p.status==='ghost'?'ghost':'playing',stage:i,x,
+    y,face:'right',pick:-1,start:0,span:0,moved:this.t,fail:false,auto:false})
   }
  }
  reveal(){
@@ -134,15 +140,19 @@ export class Game{
  move(p,cmd){
   const m=/^(\d+)\/([012])\/(.+)$/.exec(cmd),s=this.s,i=p.stage;
   if(!m||s.phase!=='play'||!s.party.includes(p.code)||!['playing','ghost'].includes(p.status)||p.id!==+m[1]||i!==+m[2])return false;
-  const walk=/^move\/(\d{1,3})\/(\d{1,3})\/(left|right|up|down)$/.exec(m[3]);
+  // Accept a final position and a private lock in the same round trip.
+  // Older clients can still send a separate cross command.
+  const walk=/^move\/(\d{1,3})\/(\d{1,3})\/(left|right|up|down)(?:\/cross([012]))?$/.exec(m[3]);
+  const choice=walk?walk[4]:/^cross([012])$/.exec(m[3])?.[1];
+  if(choice!==undefined&&(p.status!=='playing'||rows[i][+choice]===undefined||(walk?+walk[1]:p.x)<gates[i]-26))return false;
   if(walk){
    const x=+walk[1],y=+walk[2];
    if(x<left[i]||x>gates[i]||y<42||y>228||Math.hypot(x-p.x,y-p.y)>Math.max(0,this.t-p.moved)*.15+19)return false;
-   Object.assign(p,{x,y,face:walk[3],moved:this.t});return true
+   Object.assign(p,{x,y,face:walk[3],moved:this.t});
+   if(choice===undefined)return true
   }
-  const cross=/^cross([012])$/.exec(m[3]);
-  if(!cross||p.status!=='playing'||rows[i][+cross[1]]===undefined||p.x<gates[i]-26)return false;
-  p.status='locked';p.pick=+cross[1];this.dirty=true;
+  if(choice===undefined)return false;
+  p.status='locked';p.pick=+choice;this.dirty=true;
   this.update();return true
  }
  request(session,a,now){

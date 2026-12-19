@@ -27,10 +27,20 @@
       box(x-d,y+i,2*d+1,1,c);
     }
   }
+  const lights=new Map();
   function glow(x,y,w,c) {
-    oval(x,y,w,w,c+'12');
-    oval(x,y,round(w*.63),round(w*.63),c+'22');
-    oval(x,y,round(w*.32),round(w*.32),c+'32');
+    const key=c+'/'+w;
+    let stamp=lights.get(key);
+    if(!stamp){
+      stamp=document.createElement('canvas');
+      stamp.width=stamp.height=w*2+1;
+      const previous=ctx;ctx=stamp.getContext('2d');
+      oval(w,w,w,w,c+'12');
+      oval(w,w,round(w*.63),round(w*.63),c+'22');
+      oval(w,w,round(w*.32),round(w*.32),c+'32');
+      ctx=previous;lights.set(key,stamp)
+    }
+    ctx.drawImage(stamp,round(x)-w,round(y)-w)
   }
   function spark(x,y,c=white) {
     box(x-1,y,3,1,c);
@@ -468,20 +478,22 @@
     for (const [x,y] of eyes) oval(x,y,6,4,'#10192e');
   }
 
+  let rotor;
   function windmill(t) {
-    for (let k=0;k<4;k++) {
-      const a=t*.62+k*Math.PI/2;
-      const c=cos(a),s=sin(a);
-      for (let i=0;i<=27;i+=.5) {
-        const x=23+c*i, y=32+s*i;
-        if (i>=7) line(x,y,x-6*s,y+6*c,ink,2);
+    if(!rotor){
+      rotor=document.createElement('canvas');
+      rotor.width=rotor.height=64;
+      const previous=ctx;ctx=rotor.getContext('2d');
+      ctx.translate(32,32);
+      for(let i=0;i<4;i++){
+        box(7,0,21,8,ink);box(8,1,19,6,'#ffebaf');
+        for(let j=10;j<=25;j+=5)box(j,1,1,6,'#c57644');
+        box(0,0,28,2,'#592d30');ctx.rotate(Math.PI/2)
       }
-      for (let i=8;i<=26;i+=.5) {
-        const x=23+c*i, y=32+s*i;
-        line(x-s,y+c,x-5*s,y+5*c,Math.floor(i)%5?'#ffebaf':'#c57644',2);
-      }
-      line(23,32,23+27*c,32+27*s,'#592d30',2);
+      ctx=previous
     }
+    ctx.save();ctx.translate(24,33);ctx.rotate(t*.62);
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(rotor,-32,-32);ctx.restore();
     oval(24,33,4,4,ink);
     oval(24,33,3,3,'#c05b32');
     box(23,31,2,2,gold);

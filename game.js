@@ -8,7 +8,7 @@
   let lastDraw=0,lastPoll=0,reading=false,fade=0,lastPoint=null,lastWalk=0,lastStep=0;
   let choice=0,roll=[],turn=0,autoAt=0;
   const time=()=>now()+delta;
-  const show=(id,ok)=>{$(id).hidden=!ok};
+  const show=(id,ok)=>{const el=$(id);if(el.hidden===!!ok)el.hidden=!ok};
   const text=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
   const note=window.hoardNote=s=>{text('alert',s);show('alert',true);fade=now()+2500};
   HoardArt.sky($('sky'));
@@ -22,7 +22,7 @@
   }
   async function send(cmd,here){
     if(!solo)return api('pc/'+cmd);
-    if(cmd.includes('/move/'))return here;
+    if(!cmd.includes('/cross'))return here;
     const i=near(here),s=here.stage;
     const fail=s===0?roll[s]===i:roll[s]!==i;
     return {...here,status:'crossing',x:H.gates[s],y:H.rows[s][i],face:'right',pick:i,
@@ -70,7 +70,7 @@
       const ms=now(),rtt=ms-start;
       const d=data.now-(ms+start)/2;
       if(!lastSync||Math.abs(delta-d)>1000)delta=d;
-      else if(rtt<250)delta+=.2*(d-delta);
+      else if(rtt<250)delta+=clamp(.15*(d-delta),-4,4);
       link=true;lastSync=ms;
       if(p===old){
         world=data;until=data.until;
@@ -100,7 +100,7 @@
   }
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea')||document.querySelector('dialog[open]'))return;
-    if(!driver.pos)return;
+    if(!driver.pos||driver.committed)return;
     if(vectors[e.code]){e.preventDefault();held.add(e.code);steer()}
     if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)action()}
   });
@@ -148,11 +148,14 @@
   function partyFrame(n,t,dt){
     const w=world,team=w.party,stage=w.stage;
     const members=team.map(v=>{
-      if(v.code===0&&driver.pos&&v.status==='playing')return {...v,...driver.pos,walking:movingPC};
+      if(v.code===0&&driver.pos&&(v.status==='playing'||v.status==='ghost'))return {...v,...driver.pos,status:v.status,walking:movingPC};
       let b=tracks.get(v.id);
       const key=v.stage+'/'+v.status;
       if(!b||b.key!==key){b={key,x:v.x,y:v.y};tracks.set(v.id,b)}
-      const dx=v.x-b.x,dy=v.y-b.y,k=1-Math.exp(-dt*20);
+      // Follow streamed positions at walking speed between packets. Catch up
+      // after jitter without stuttering to a halt at every sample.
+      const dx=v.x-b.x,dy=v.y-b.y,d=Math.hypot(dx,dy);
+      const k=d===0||dt>.25?1:Math.min(1,dt*(104+Math.max(0,d-10)*9)/d);
       b.x+=dx*k;b.y+=dy*k;
       return {...v,x:b.x,y:b.y,walking:Math.abs(dx)+Math.abs(dy)>1}
     });
@@ -198,7 +201,9 @@
   function frame(t){
     const n=time(),dt=(t-lastDraw)/1000;
     if(solo)advance(n);
-    if(!solo&&!reading&&(!lastPoll||t-lastPoll>(link?(world?.party.length?75:360):900))){lastPoll=t;read()}
+    const left=world?.deadline-n;
+    const delay=world?.phase==='play'||(left>0&&left<220)?62:world?.phase==='lobby'?320:180;
+    if(!solo&&!reading&&(!lastPoll||t-lastPoll>(link?delay:900))){lastPoll=t;read()}
     driver.tick(dt,t);lastDraw=t;
     let q=driver.pos||p;
     if(q?.status==='playing'){

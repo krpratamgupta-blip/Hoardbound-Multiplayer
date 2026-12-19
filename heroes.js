@@ -760,7 +760,25 @@
   ];
   const stride = [0, 1, 2, 1, 0, -1, -2, -1];
 
+  // The animation uses discrete poses. Cache the finished pixels, including
+  // cape direction and blink, instead of rebuilding each mask on every frame.
+  const poses = new Map();
   window.drawHero = function drawHero(ctx, x, y, face, walking, t = 0, hero = 0) {
+    const beat = t + hero * .47;
+    const pose = walking ? Math.floor(t * 16) % 8 :
+      8 + Number(Math.sin(beat * 3.4) < -.6) + 2 * Number(beat % 3.8 > 3.67);
+    const gust = Math.sin(beat * (walking ? 16 : 5)) > 0;
+    const key = hero + '/' + face + '/' + (pose * 2 + Number(gust));
+    let image = poses.get(key);
+    if (!image) {
+      image = document.createElement('canvas');
+      image.width = 48; image.height = 40;
+      paintPose(image.getContext('2d'), 24, 32, face, walking, t, hero);
+      poses.set(key, image);
+    }
+    ctx.drawImage(image, Math.round(x)-24, Math.round(y)-32);
+  };
+  function paintPose(ctx, x, y, face, walking, t, hero) {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     const side = face === 'left' || face === 'right';

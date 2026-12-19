@@ -1,6 +1,6 @@
 <!doctype html><html lang="en" data-mode="practice" data-edition="hoardbound">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Hoardbound Multiplayer Preview • The Dragon’s Treasure</title><style>*{box-sizing:border-box}
+<title>Hoardbound Multiplayer • The Dragon’s Treasure</title><style>*{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#120e23;--wine:#321f3b;--brass:#bc7542;--cream:#fff1cf;--muted:#c6b5bf;--gold:#ffcd61;--mint:#8ae4bf;--mono:ui-monospace,Consolas,monospace;--serif:Georgia,'Times New Roman',serif;font:16px 'Segoe UI',system-ui,sans-serif;background:#131328;color:var(--cream)}
 body,h1,h2,h3,p{margin:0}
 body{min-height:100dvh;isolation:isolate}
@@ -23,6 +23,11 @@ p{line-height:1.45;color:#e1d1d3;font-size:.94rem}
 a{color:#9be2cf;text-underline-offset:3px;word-break:break-all}
 h2{font-size:1.65rem}
 #sky{position:fixed;width:100%;height:100%;inset:0;z-index:-3;pointer-events:none}
+#meteors{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.dual #meteors{display:none}
+#meteors i{position:absolute;top:0;left:30%;opacity:0;width:6vw;height:2px;background:linear-gradient(90deg,#fff6be,transparent);animation:meteor 12s linear infinite}
+#meteors i+i{left:87%;animation-delay:5s;animation-duration:15s}
+@keyframes meteor{0%{transform:translate(0,-2vh) rotate(-28deg);opacity:0}2%{opacity:1}8%,100%{transform:translate(-18vw,15vh) rotate(-28deg);opacity:0}}
 #stage{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,38px);padding:18px 2.5vw}
 .banner,.tools,.trail,.trail span,.information,.bar,.profile,.row,.loot,#solo,.picker,.ornament,.actWell,#pad,.rightSetup{display:flex;align-items:center}
 .banner{width:100%;justify-content:space-between;position:relative;max-width:1920px}
@@ -74,7 +79,9 @@ kbd{display:inline-block;background:#1d1629;border:1px solid #846377;box-shadow:
 #solo canvas{width:44px}
 #party{margin-top:6px;color:#fff1d1;letter-spacing:.025em}
 #celebrate,#alert{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(160deg,#3b2349f5,#18122df5);border:2px solid #ffd47e;outline:4px solid #190e2c;box-shadow:0 10px 30px #150b1f99;color:var(--gold);text-align:center;padding:18px 32px;width:max-content;max-width:90%;z-index:4;pointer-events:none}
-#celebrate{animation:pop .24s ease-out}
+#celebrate{animation:pop .32s cubic-bezier(.17,.8,.23,1.25);border-radius:8px;box-shadow:inset 0 0 0 4px #784255,0 10px 30px #150b1f99}
+#celebrate:before,#celebrate:after{content:'';position:absolute;top:calc(50% - 6px);width:12px;height:12px;background:#ffda6b;border:2px solid #814031;transform:rotate(45deg);box-shadow:inset 0 0 0 2px #ffeea8}
+#celebrate:before{left:-9px}#celebrate:after{right:-9px}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
 #award{font-size:clamp(28px,5vw,64px);text-shadow:0 4px #883636}
 #alert{position:fixed;bottom:8px;top:auto;transform:translateX(-50%);padding:9px 20px;font-weight:600;z-index:12}
@@ -216,38 +223,43 @@ html:not(.dual) .open #stage{margin-left:344px}
   .actWell{width:26%}
   #act{max-width:29vh}
 }
-</style><script>// Keep controller commands and screen refreshes on one connection per device.
-(() => {
-  const mode=document.documentElement.dataset.mode;
-  if(mode==='practice')return;
-  let sock,sequence=0,backoff=0;
-  const pending=new Map();
-  function connect(){
-    const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/live/'+mode);
-    ws.addEventListener('message',e=>{
-      const [id,result]=JSON.parse(e.data),cmd=pending.get(id);
-      if(!cmd||cmd.ws!==ws)return;
-      clearTimeout(cmd.timer);pending.delete(id);
-      if(result)cmd.resolve(result);else cmd.reject(Error('409'))
-    });
-    ws.addEventListener('close',()=>{
-      if(sock===ws){sock=null;backoff=Date.now()+650}
-      for(const [id,v] of pending)if(v.ws===ws){clearTimeout(v.timer);pending.delete(id);v.reject(Error('offline'))}
-    });
-    return ws
-  }
-  window.boothExchange=cmd=>new Promise((resolve,reject)=>{
-    if(Date.now()<backoff)return reject(Error('offline'));
-    const ws=sock??=connect(),id=++sequence;
-    const timer=setTimeout(()=>{pending.delete(id);ws.close();reject(Error('timeout'))},6500);
-    pending.set(id,{resolve,reject,timer,ws});
-    const go=()=>{if(pending.has(id)&&ws.readyState===1)ws.send(JSON.stringify([id,cmd]))};
-    if(ws.readyState===1)go();else ws.addEventListener('open',go,{once:true})
-  });
-})();
-</script></head>
+
+#routes{display:flex;gap:6px;margin:10px 0}
+#routes button{flex:1;min-width:0;font-size:clamp(11px,3vw,15px);padding:9px 2px;min-height:46px;overflow-wrap:anywhere}
+#routes button[aria-pressed=true]{background:#ffcc5f;color:#32172e;box-shadow:0 3px #b85227}
+#timer{color:#ffda88;font-weight:600}
+#timeTrack{margin:10px 8px 0;background:#161020;height:5px;overflow:hidden;border-radius:3px}
+#timeFill{height:100%;background:var(--mint);transform-origin:left;transition:transform .1s linear}
+#timeTrack.low #timeFill{background:#ff8a61}
+#pad.drifting .actWell{visibility:hidden}
+#message[data-state=locked],#message[data-state=won]{border-color:var(--mint)}
+#message[data-state=ghost]{border-color:#bda6ff}
+#message[data-state=won] h2{font-size:2.3rem;color:#ffdf83;text-shadow:0 3px #9e4c31}
+#routes button[aria-pressed=true],.picker button[aria-pressed=true]{animation:press .2s ease-out}
+@keyframes press{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){
+  #meteors{display:none}
+  #celebrate,#routes button[aria-pressed=true],.picker button[aria-pressed=true]{animation:none}
+}
+#party{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:100%}
+#party span{padding:7px 11px;background:#21132ee6;border:1px solid var(--tint);border-radius:6px;color:var(--tint);font-weight:700}
+#party small{margin-left:8px;color:#fff3d4;font-size:.82rem}
+#operator #launch{padding:11px 0;margin:8px 0 2px}
+#operator button:disabled{opacity:.55}
+#outcome{overflow-wrap:anywhere}
+.dual #party:not([hidden]){display:flex;top:5px;right:6px;max-width:68%;gap:3px;pointer-events:none}
+.dual #party span{font-size:12px;padding:3px 6px}
+.dual #party small{font-size:11px}
+@media(max-height:520px) and (orientation:landscape){
+ #control:has(#pad:not([hidden])) #message{top:24%;width:40%;padding:9px}
+ #routes button{font-size:11px;min-height:35px;padding:3px}
+ #routes{margin:5px 0}
+ #timer{font-size:11px}
+}
+</style></head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
+<div id="meteors" aria-hidden="true"><i></i><i></i></div>
 <main id="stage">
   <header class="banner">
     <div class="tools start"><button id="drawer" hidden>☰ &nbsp;Host</button><span id="mode">Solo practice</span></div>
@@ -281,7 +293,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   <div class="eyebrow">Field guide</div><h2>Find the dragon’s gold</h2>
   <p>Steer your hero to a gold marker with the joystick, arrow keys or WASD. Press A on your phone or Space on the PC to take that route. On the PC you can also click a path to walk to its marker.</p>
   <p>Two of three wild paths are safe. Choose wood or stone. One bridge holds. Only one guardian stays asleep. Will you pass the troll, the dragon or the minotaur? The routes change each adventure. The chance of reaching the pot is 1 in 9.</p>
-  <p id="rules">Each turn costs 2 physical coins. Reaching the treasure awards 10 coins total. A fall ends your turn with 0. Watch the world restore before the next adventurer enters.</p>
+  <p id="rules">Up to four heroes start together. Tap a private path on your phone, then press A to lock it. Everyone reveals together. After 45 seconds the game picks for you. Each hero has separate safe paths. A fall turns you into a ghost. Entry is 2 coins each and every finisher earns 10 coins.</p>
   <button class="gold wide" id="close">Back to the world</button>
 </dialog>
 <script>// Hand-drawn sprite masks. Pair rows start at the centre seam and run outwards.
@@ -1046,7 +1058,25 @@ html:not(.dual) .open #stage{margin-left:344px}
   ];
   const stride = [0, 1, 2, 1, 0, -1, -2, -1];
 
+  // The animation uses discrete poses. Cache the finished pixels, including
+  // cape direction and blink, instead of rebuilding each mask on every frame.
+  const poses = new Map();
   window.drawHero = function drawHero(ctx, x, y, face, walking, t = 0, hero = 0) {
+    const beat = t + hero * .47;
+    const pose = walking ? Math.floor(t * 16) % 8 :
+      8 + Number(Math.sin(beat * 3.4) < -.6) + 2 * Number(beat % 3.8 > 3.67);
+    const gust = Math.sin(beat * (walking ? 16 : 5)) > 0;
+    const key = hero + '/' + face + '/' + (pose * 2 + Number(gust));
+    let image = poses.get(key);
+    if (!image) {
+      image = document.createElement('canvas');
+      image.width = 48; image.height = 40;
+      paintPose(image.getContext('2d'), 24, 32, face, walking, t, hero);
+      poses.set(key, image);
+    }
+    ctx.drawImage(image, Math.round(x)-24, Math.round(y)-32);
+  };
+  function paintPose(ctx, x, y, face, walking, t, hero) {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     const side = face === 'left' || face === 'right';
@@ -1152,8 +1182,9 @@ html:not(.dual) .open #stage{margin-left:344px}
   }
   // Share the same input, bounds and serialized commands for phone, PC and solo.
   function pilot(exchange,accept,onError){
-    let pos=null,move=[0,0],target=null,busy=false,commit=false,sent=0,dirty=false;
-    function reset(){move=[0,0];target=null;dirty=false;commit=false}
+    let pos=null,move=[0,0],target=null,commit=false,choice=-1,sent=0,dirty=false;
+    let flights=0,locking=false,lastPacket='';
+    function reset(){move=[0,0];target=null;dirty=false;commit=false;lastPacket='';locking=false}
     function sync(p,force=false){
       if(!p||p.status!=='playing'){pos=null;reset();return}
       if(force||!pos||pos.id!==p.id||pos.stage!==p.stage){
@@ -1161,13 +1192,19 @@ html:not(.dual) .open #stage{margin-left:344px}
       }
     }
     function point(x,y,auto){
-      if(!pos)return;
+      if(!pos||commit)return;
       const s=pos.stage;let i=rows[s].findIndex(yy=>Math.abs(yy-y)<34);
       if(x>=gates[s]-14&&i>=0){x=gates[s];y=rows[s][i]}
-      target=[clamp(x,left[s],gates[s]),clamp(y,42,228),auto&&i>=0&&x===gates[s]]
+      target=[clamp(x,left[s],gates[s]),clamp(y,42,228),auto&&i>=0&&x===gates[s]?i:-1]
     }
-    function action(){
-      if(!pos||commit||near(pos)<0)return false;
+    function approach(i,lock=false){
+      if(!pos||commit||rows[pos.stage][i]===undefined)return;
+      // A private phone choice approaches the gate without revealing its row.
+      move=[0,0];target=[gates[pos.stage],pos.y,lock?i:-1]
+    }
+    function action(i=near(pos)){
+      if(!pos||commit||i<0||pos.x<gates[pos.stage]-26||rows[pos.stage][i]===undefined)return false;
+      choice=i;
       move=[0,0];target=null;commit=true;return true
     }
     function tick(dt,t){
@@ -1180,7 +1217,7 @@ html:not(.dual) .open #stage{margin-left:344px}
           if(Math.hypot(x,y)<=step){
             pos.x=target[0];pos.y=target[1];dirty=true;
             const auto=target[2];target=null;
-            if(auto)action();x=y=0
+            if(auto>=0)action(auto);x=y=0
           }
         }
         const len=Math.hypot(x,y);
@@ -1190,22 +1227,23 @@ html:not(.dual) .open #stage{margin-left:344px}
           dirty=true
         }
       }
-      if(!busy&&(commit||(dirty&&t-sent>=68)))push(t)
+      // WebSocket preserves send order. Allow a small number of moves in
+      // flight so a slow round trip doesn't stall the next step or action.
+      if(!locking&&(commit||(dirty&&flights<3&&t-sent>=60)))push(t)
     }
     async function push(t){
-      busy=true;sent=t;
+      sent=t;
       const here=pos,base=here.id+'/'+here.stage+'/',go=commit;
       dirty=false;
+      const packet=base+'move/'+Math.round(here.x)+'/'+Math.round(here.y)+'/'+here.face;
+      if(!go&&packet===lastPacket)return;
+      lastPacket=packet;flights++;locking=go;
       try{
-        const packet=base+'move/'+Math.round(here.x)+'/'+Math.round(here.y)+'/'+here.face;
-        await exchange(packet,here);
-        if(go&&pos===here){
-          let p=await exchange(base+'cross'+near(here),here);
-          if(pos===here){sync(p);accept(p)}
-        }
-      }catch(e){if(pos===here){sync(null);onError(e)}}finally{busy=false}
+        const p=await exchange(packet+(go?'/cross'+choice:''),here);
+        if(pos===here&&(go||p.stage!==here.stage||!['playing','ghost'].includes(p.status))){sync(p);accept(p)}
+      }catch(e){if(pos===here&&(!locking||go)){sync(null);onError(e)}}finally{flights--}
     }
-    return {sync,point,tick,action,steer:(x,y)=>{move=[x,y];if(x||y)target=null},halt:()=>{move=[0,0];target=null},get pos(){return pos},get busy(){return busy}}
+    return {sync,point,approach,tick,action,steer:(x,y)=>{move=[x,y];if(x||y)target=null},halt:()=>{move=[0,0];target=null},get pos(){return pos},get busy(){return flights>0},get committed(){return commit},get queued(){return !!target&&target[2]>=0}}
   }
   // Original stepped wordmark with a burnished gold face and claret extrusion.
   function logo(c){
@@ -1223,7 +1261,7 @@ html:not(.dual) .open #stage{margin-left:344px}
     for(let [x,y,j] of dots){rect(x,y,3,3,['#fffdc6','#ffeb91','#ffdf70','#ffcb51','#ffac3e','#ffba44','#ffda63'][j]);if(!j)rect(x,y,3,1,'#fffbe3')}
   }
   document.querySelectorAll('[data-logo]').forEach(logo);
-  window.H={$,names,roles,rows,paths,gates,left,stages,near,hint,api,code,escape,portrait,picker,pilot,clamp}
+  window.H={colors:['#61f3cf','#ffae58','#ee94ff','#87baff'], $,names,roles,rows,paths,gates,left,stages,near,hint,api,code,escape,portrait,picker,pilot,clamp}
 })();
 </script><script>// Hoardbound • Windmill Hollow and the three wild roads
 (() => {
@@ -1254,10 +1292,20 @@ html:not(.dual) .open #stage{margin-left:344px}
       box(x-d,y+i,2*d+1,1,c);
     }
   }
+  const lights=new Map();
   function glow(x,y,w,c) {
-    oval(x,y,w,w,c+'12');
-    oval(x,y,round(w*.63),round(w*.63),c+'22');
-    oval(x,y,round(w*.32),round(w*.32),c+'32');
+    const key=c+'/'+w;
+    let stamp=lights.get(key);
+    if(!stamp){
+      stamp=document.createElement('canvas');
+      stamp.width=stamp.height=w*2+1;
+      const previous=ctx;ctx=stamp.getContext('2d');
+      oval(w,w,w,w,c+'12');
+      oval(w,w,round(w*.63),round(w*.63),c+'22');
+      oval(w,w,round(w*.32),round(w*.32),c+'32');
+      ctx=previous;lights.set(key,stamp)
+    }
+    ctx.drawImage(stamp,round(x)-w,round(y)-w)
   }
   function spark(x,y,c=white) {
     box(x-1,y,3,1,c);
@@ -1695,20 +1743,22 @@ html:not(.dual) .open #stage{margin-left:344px}
     for (const [x,y] of eyes) oval(x,y,6,4,'#10192e');
   }
 
+  let rotor;
   function windmill(t) {
-    for (let k=0;k<4;k++) {
-      const a=t*.62+k*Math.PI/2;
-      const c=cos(a),s=sin(a);
-      for (let i=0;i<=27;i+=.5) {
-        const x=23+c*i, y=32+s*i;
-        if (i>=7) line(x,y,x-6*s,y+6*c,ink,2);
+    if(!rotor){
+      rotor=document.createElement('canvas');
+      rotor.width=rotor.height=64;
+      const previous=ctx;ctx=rotor.getContext('2d');
+      ctx.translate(32,32);
+      for(let i=0;i<4;i++){
+        box(7,0,21,8,ink);box(8,1,19,6,'#ffebaf');
+        for(let j=10;j<=25;j+=5)box(j,1,1,6,'#c57644');
+        box(0,0,28,2,'#592d30');ctx.rotate(Math.PI/2)
       }
-      for (let i=8;i<=26;i+=.5) {
-        const x=23+c*i, y=32+s*i;
-        line(x-s,y+c,x-5*s,y+5*c,Math.floor(i)%5?'#ffebaf':'#c57644',2);
-      }
-      line(23,32,23+27*c,32+27*s,'#592d30',2);
+      ctx=previous
     }
+    ctx.save();ctx.translate(24,33);ctx.rotate(t*.62);
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(rotor,-32,-32);ctx.restore();
     oval(24,33,4,4,ink);
     oval(24,33,3,3,'#c05b32');
     box(23,31,2,2,gold);
@@ -1820,7 +1870,7 @@ html:not(.dual) .open #stage{margin-left:344px}
     ctx.save();
     ctx.drawImage(terrain,0,0);
     life(t);
-    event(fx,false);
+    if(fx)for(const effect of fx)event(effect,false);
     ctx.restore();
   };
   window.wildsFront = function(context,t,fx) {
@@ -1834,6 +1884,7 @@ html:not(.dual) .open #stage{margin-left:344px}
 </script><script>// The gap between the screens is the deepest part of the ravine.
 (() => {
   let wall;
+  const decks=[];
   const floor=Math.floor,sin=Math.sin;
   const box=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)};
   function gorge(){
@@ -1924,9 +1975,22 @@ html:not(.dual) .open #stage{margin-left:344px}
         const f=sin(t*11+i)*2;r(x,y,3,2,'#161334');r(x-3,y+f,3,1,'#14122a');r(x+3,y+f,3,1,'#14122a')
       }
     }
-    const ink='#24192e';
     for(let j=0;j<2;j++){
-      const y=[82,188][j],a=fx&&fx.i===j?fx:null;
+      const y=[82,188][j],a=fx?.find(v=>v.i===j);
+      // Keep intact decks as transparent sprites. A collapse still animates
+      // each plank or block separately, including across the screen seam.
+      if(a?.fail&&a.u>.49){deck(c,j,y,a);continue}
+      if(!decks[j]){
+        const image=document.createElement('canvas');
+        image.width=232;image.height=84;
+        const g=image.getContext('2d');g.translate(-363,24-y);
+        deck(g,j,y);decks[j]=image
+      }
+      c.drawImage(decks[j],363,y-24)
+    }
+  };
+  function deck(c,j,y,a){
+      const r=(...args)=>box(c,...args),ink='#24192e';
       const fall=k=>a?.fail?Math.max(0,(a.u-.49)*4.9-Math.abs(k-13)*.083):0;
       const sag=k=>Math.round(sin(k*Math.PI/27)*6);
       if(j)stoneBridge(c,y,a?.fail,a?.u);
@@ -1947,8 +2011,7 @@ html:not(.dual) .open #stage{margin-left:344px}
         }
         c.restore();
       }
-    }
-  };
+  }
 
   // The cliff tiles mask falling planks, but the bridge ends sit on both banks.
   // Paint these after the terrain and before the route markers and players.
@@ -2419,7 +2482,12 @@ html:not(.dual) .open #stage{margin-left:344px}
       c.rotate(pull*1.32);
       const size=1-.92*ease(.466,.606);
       c.scale(size,size);
-      drawHero(c,0,12,'right',true,t,hero);
+      const victims=fx.victims||[{hero}];
+      for(const v of victims){
+        const spread=(v.offset||0)*(1-pull);
+        drawHero(c,round(spread*12),12+round(spread*6),'right',true,t,v.hero);
+        if(v.seat!=null)r(spread*12-4,-18+spread*6,9,2,H.colors[v.seat])
+      }
       c.restore();
     }
     show('chin',shift,down);
@@ -2786,7 +2854,12 @@ html:not(.dual) .open #stage{margin-left:344px}
     const leap=hop((age-H.crownAt)/.4);
     const hy=151-round(leap*14);
     oval(870,151,9-round(3*leap),3,'#25113088');
-    drawHero(c,870,hy,age<H.crownAt?'right':'down',false,t,hero);
+    const winners=fx.wins||[{hero}];
+    winners.forEach((v,i)=>{
+      const px=870-i*22;
+      drawHero(c,px,hy,age<H.crownAt?'right':'down',false,t,v.hero);
+      if(v.seat!=null)r(px-6,hy+1,13,2,H.colors[v.seat])
+    });
     for(let i=0;i<H.coinArrivals.length;i++){
       const start=.23+i*.031,arrival=H.coinArrivals[i];
       const a=unit((age-start)/.48),b=unit(1+(age-arrival)/.37);
@@ -2814,7 +2887,7 @@ html:not(.dual) .open #stage{margin-left:344px}
       const rise=smooth((age-H.crownAt)/.12);
       c.save();c.globalAlpha*=rise*(1-smooth((age-2.72)/.18));
       glow(870,hy-40,26,honey,.55);
-      coronet(870,hy-24-round(8*rise+4*leap));
+      winners.forEach((_,i)=>coronet(870-i*22,hy-24-round(8*rise+4*leap)));
       c.restore();
     }
   }
@@ -2824,8 +2897,9 @@ html:not(.dual) .open #stage{margin-left:344px}
     c.drawImage(terrain,593,0);
     c.save();
     c.beginPath(); c.rect(593,0,367,270); c.clip();
-    for(let i=0;i<3;i++) guardian(i,t,fx,hero);
-    treasure(t,fx,hero);
+    const lanes=Array.isArray(fx)?fx:[];
+    for(let i=0;i<3;i++) guardian(i,t,lanes.find(v=>v.i===i),hero);
+    treasure(t,Array.isArray(fx)?lanes[0]:fx,hero);
     c.restore();
   };
 })();
@@ -2837,6 +2911,30 @@ html:not(.dual) .open #stage{margin-left:344px}
   const c=tile.getContext('2d');c.imageSmoothingEnabled=false;
   const r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(round(x),round(y),w,h)};
   const dust=(x,y,a='#fffcd5')=>{r(x-2,y,5,1,a);r(x,y-2,1,5,a);r(x,y,1,1,'#fffcce')};
+  const smooth=v=>{v=limit(v);return v*v*(3-2*v)};
+  // Frame-independent footfalls. A frozen trail sheds ice, the marsh
+  // releases spores, and embers drift from the guardian paths.
+  function footfalls(x,y,face,t,fx,stage){
+    const colors=stage===0?['#c2f9ff','#fcde77','#ffabe8']:
+      stage===1?['#ffcb85','#cacdfb']:['#befe85','#ff9f52','#e0baff'];
+    const color=fx?colors[fx.i]:'#ffdf9d';
+    const dx=face==='left'?1:face==='right'?-1:0,dy=face==='up'?1:face==='down'?-1:0;
+    for(let j=0;j<5;j++){
+      const a=(t*2.6+j*.2)%1;
+      const px=x+dx*(4+18*a)+sin(j*9)*4,py=y+dy*15*a+(j%2?2:-1)-7*a*a;
+      if(a<.8)r(px,py,a<.38?3:1,a<.45?2:1,color);
+      if(j===2&&a<.45&&fx)dust(px,py,color)
+    }
+  }
+  function impact(x,y,u,color){
+    if(u<=0||u>=1)return;
+    for(let j=0;j<14;j++){
+      const a=j*2.4,d=6+u*(14+j%5*4);
+      const px=x+cos(a)*d,py=y+sin(a)*d*.52-16*sin(u*Math.PI)+9*u*u;
+      if(j%4===0&&u<.55)dust(px,py,color);
+      else r(px,py,1+round((1-u)*2),1+round(1-u),j%3?color:'#fffad0')
+    }
+  }
   function marker(x,y,t,selected){
     y=y-13+round(1.4*sin(t*3));
     const ink='#311a32',fill=selected?'#51f5bb':'#ffbf49';
@@ -2861,26 +2959,59 @@ html:not(.dual) .open #stage{margin-left:344px}
       x=gates[s];y=rows[s][i];face='right';walk=true;
       if(!fail){
         if(s===2){
-          x=636+218*limit(u/.72)+10*limit((u-.72)/.17)+6*limit((u-.89)/.11);
+          const stairs=smooth((u-.72)/.17),home=smooth((u-.89)/.11);
+          x=636+218*limit(u/.72)+10*stairs+6*home;
           // Skirt the sleeping guardian's forepaws, then rejoin the stairs.
-          y+=round(25*sin(Math.PI*limit((x-650)/201)))+(135-y)*limit((u-.72)/.17)+16*limit((u-.89)/.11)
+          y+=round(25*sin(Math.PI*limit((x-650)/201)))+(135-y)*stairs+16*home;
+          if(u>.72&&u<.89&&i!==1)face=i===2?'up':'down';
+          if(u>.94)walk=false
         }else x+=(s===0?224:238)*u
       }else{
         const stop=[215,480][s],mid=.50;
         x+=(stop-x)*limit(u/mid);
         if(u>=mid){
           walk=false;
-          if(s===1){y+=Math.pow((u-.5)*3,2)*94;scale=limit(1-(u-.55)*3)}
+          if(s===1){
+            const drop=limit((u-.5)*3);
+            y+=drop*drop*126-12*sin(Math.PI*drop);
+            scale=1-smooth((drop-.15)/.85)
+          }
           if(s===0){scale=limit(1-(u-.57)*6.25);y+=6*(1-scale)}
         }
       }
       if(s===1&&i===0)y+=sin(Math.PI*limit((x-367)/222))*6;
       if(s===0&&!fail)y+=sin(u*2*Math.PI)*3;
     }
+    if(fx&&p.offset){x+=p.offset*8;y+=p.offset*6}
+    if(fx&&p.stage===2&&!fx.fail){
+      const arrive=smooth((fx.u-.81)/.19);
+      x+=(870-22*(p.place||0)-x)*arrive;y+=(151-y)*arrive
+    }
     x=round(x);y=round(y);
-    if(!fx){hollow(x,y,t);marker(x,y-21,t,true)}
-    r(x-8,y-2,17,4,'#1a132e77');r(x-5,y-3,11,6,'#1a112a45');
-    c.save();c.translate(x,y);c.scale(scale,scale);drawHero(c,0,0,face,walk,t,p.hero);c.restore()
+    if(scale<=0)return;
+    if(!fx&&p.seat==null){hollow(x,y,t);marker(x,y-21,t,true)}
+    if(walk&&(!fx||fx.u<.98)&&(!fx||!fx.fail||fx.u<.48))footfalls(x,y,face,t,fx,p.stage);
+    if(scale===1){r(x-8,y-2,17,4,'#1a132e77');r(x-5,y-3,11,6,'#1a112a45')}
+    if(p.seat!=null&&scale>.4){
+      const color=H.colors[p.seat];
+      for(let k=0;k<24;k++){const a=k*Math.PI/12;r(x+cos(a)*10,y+sin(a)*3,2,1,color)}
+    }
+    c.save();c.translate(x,y);
+    if(scale<1&&p.stage===1)c.rotate((1-scale)*4.5*(p.pick?1:-1));
+    c.scale(scale,scale);drawHero(c,0,0,face,walk,t,p.hero);c.restore();
+    if(p.status==='locked'){
+      const y0=y-18+round(2*sin(t*5));
+      r(x+10,y0,10,8,'#23142f');r(x+11,y0+1,8,6,'#78ffca');
+      r(x+12,y0-4,6,5,'#23142f');r(x+13,y0-3,4,4,'#fff7b2');
+      r(x+14,y0-2,2,2,'#23142f');r(x+14,y0+3,2,3,'#23142f')
+    }
+    if(p.seat!=null&&scale>.55){
+      const label='P'+(p.seat+1)+' '+p.name.slice(0,10);
+      c.save();c.font='bold 8px monospace';c.textAlign='center';c.textBaseline='middle';
+      const w=round(c.measureText(label).width)+6,dy=y-34;
+      r(x-round(w/2),dy-6,w,11,'#180d29ed');r(x-round(w/2),dy-6,w,1,H.colors[p.seat]);
+      c.fillStyle=H.colors[p.seat];c.fillText(label,x,dy);c.restore()
+    }
   }
   function celebration(t,u){
     // Reserve the east end of the map for the pot and the winning hero.
@@ -2899,22 +3030,71 @@ html:not(.dual) .open #stage{margin-left:344px}
     }
     c.restore();
   }
-  function paint(dest,p,now,until,offset,walking){
+  function ghost(v,t,x,y){
+    const color=H.colors[v.seat]||'#a7f3ff';
+    y=round(y+3*sin(4*t+v.seat));x=round(x);
+    c.save();c.globalAlpha*=.8;
+    for(let j=-6;j<=7;j++){
+      const width=j<0?round(Math.sqrt(36-j*j)):6;
+      r(x-width-1,y+j,width*2+3,2,'#1b1132');r(x-width,y+j,width*2+1,1,color)
+    }
+    for(let j=0;j<3;j++)r(x-6+j*5,y+7,3,2+round(sin(t*7+j)),color);
+    for(const dx of [-3,2])r(x+dx,y-1,2,3,'#261437');
+    c.restore()
+  }
+  function paint(dest,p,now,until,offset,walking,party=null){
     const t=now/1000,fx=fxAt(p,now),s=p?.stage;
     const finish=!!p&&['lost','won','removed'].includes(p.status);
     const age=finish?(now-p.end)/1000:0;
     const restoring=finish&&until-now<3900;
     const won=p?.status==='won'&&!restoring;
-    c.save();drawChasm(c,t,s===1?fx:null);c.restore();
-    c.save();drawWilds(c,t,s===0?fx:null);c.restore();
-    c.save();drawDragons(c,t,won?{win:true,age}:s===2?fx:null,p?.hero);c.restore();
-    c.save();drawBridgeLandings(c,t);c.restore();
-    if(!p||p.status==='playing'){
-      const stage=p?.stage??0;
-      rows[stage].forEach((y,i)=>{marker(gates[stage]+8,y,t,p&&near(p)===i)})
+    const members=party||(p?[p]:[]);
+    const effects=members.filter(v=>v.status==='crossing'&&now>=v.start).map(v=>({...fxAt(v,now),actor:v}));
+    const lanes=rows[s??0].map((_,i)=>{
+      const group=effects.filter(v=>v.i===i),fails=group.filter(v=>v.fail);
+      return fails.length?{...fails[0],victims:fails.map(f=>f.actor)}:group[0]
+    }).filter(Boolean);
+    const wins=members.filter(v=>v.status==='won');
+    // Each laptop only needs the landscape visible in its own viewport.
+    c.save();drawChasm(c,t,s===1?lanes:null);c.restore();
+    if(offset===0){c.save();drawWilds(c,t,s===0?lanes:null);c.restore()}
+    if(offset+dest.width>480){
+      c.save();drawDragons(c,t,won?{win:true,age,wins}:s===2?lanes:null,p?.hero);c.restore()
     }
-    if(p&&!finish&&!(s===2&&fx?.fail))player(p,t,fx,walking);
-    if(s===0&&fx&&window.wildsFront)wildsFront(c,t,fx);
+    c.save();drawBridgeLandings(c,t);c.restore();
+    if(!p||members.some(v=>v.status==='playing')){
+      const stage=p?.stage??0;
+      rows[stage].forEach((y,i)=>marker(gates[stage]+8,y,t,!party&&p&&near(p)===i))
+    }
+    const ghosts=members.filter(v=>v.status==='ghost');
+    let place=0;
+    for(const v of members){
+      if(['ghost','won','lost','removed'].includes(v.status))continue;
+      const effect=fxAt(v,now);
+      if(v.stage===2&&effect?.fail&&now>=v.start)continue;
+      const hero=effect&&v.stage===2&&!effect.fail?{...v,place:place++}:v;
+      player(hero,t,effect,v.walking??walking)
+    }
+    for(const v of ghosts){
+      const path=effects.find(f=>!f.fail)||effects[0];
+      if(path)ghost(v,t,gates[s]+[224,238,218][s]*path.u-v.seat*11,rows[s][path.i]-25);
+      else ghost(v,t,v.x,v.y-10)
+    }
+    if(s===0)for(const effect of lanes)wildsFront(c,t,effect);
+    for(const lane of lanes){
+      if(!lane.fail)continue;
+      const {i,u}=lane,y=rows[s][i];
+      if(s===0)impact(215,y,(u-.49)*4,['#b0f7ff','#bde965','#ff98d5'][i]);
+      if(s===1)impact(480,y,(u-.49)*3.7,i?'#bdbcf7':'#f4ad64');
+      if(s===2)impact(704,y,(u-.585)*5,['#d3fc79','#ff984f','#f1bcff'][i]);
+      // The lost hero rises as a wisp before the next chapter starts.
+      const rise=smooth((u-.78)/.21);
+      if(rise>0)for(const v of lane.victims){
+        const x=[215,480,704][s]+(v.offset||0)*15;
+        c.save();c.globalAlpha=rise;
+        ghost(v,t,x+4*sin(t*5),y+8-31*rise);c.restore()
+      }
+    }
     if(won)celebration(t,age);
     if(restoring){
       const u=limit(1-(until-now)/3900),x=u*1200-120;
@@ -2944,6 +3124,38 @@ html:not(.dual) .open #stage{margin-left:344px}
     for(let i=0;i<330;i++){
       const x=dice(640),y=dice(220);g.fillStyle=['#ffffdfaa','#ffd59066','#9788c988'][i%3];g.fillRect(x,y,1,1);
       if(i%19===0){g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}
+    }
+    // Moonlit skyline over the map. This layer is painted just once.
+    const block=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+    const halo=g.createRadialGradient(435,31,7,435,31,64);
+    halo.addColorStop(0,'#ffdb9066');halo.addColorStop(1,'#ffbd8900');
+    block(368,0,134,105,halo);
+    for(let dy=-13;dy<=13;dy++){
+      const w=round(Math.sqrt(169-dy*dy));
+      const cut=dy<9?round(Math.sqrt(Math.max(0,144-(dy+4)**2))):0;
+      const edge=dy<9?Math.min(w,7-cut):w;
+      block(435-w,31+dy,Math.max(0,edge+w+1),1,dy>8?'#ffc471':'#ffe9a0')
+    }
+    for(let j=0;j<18;j++){
+      const x=396+dice(94),y=40+dice(20);
+      block(x,y,dice(29)+8,1+dice(3),'#a988cc26')
+    }
+    for(let x=0;x<640;x++){
+      const h=round(82+10*cos(x*.054)+8*sin(x*.10)-34*Math.exp(-(((x-167)/40)**2)));
+      block(x,h,1,111,'#242040')
+    }
+    for(const [x,y,w] of [[124,47,8],[136,35,9],[148,41,11],[160,23,12],[172,36,9],[184,46,7]]){
+      block(x,y,w,55,'#171734');block(x,y,2,48,'#423561');
+      for(let j=0;j<13;j++){
+        const s=floor(j*w/20);
+        block(x+floor(w/2)-s,y-12+j,1+2*s,1,'#1b1939');
+        block(x+floor(w/2)-s,y-12+j,1,1,'#79608f')
+      }
+      for(let yy=y+4;yy<55;yy+=7)block(x+3,yy,1,3,'#f8b26c');
+      if(w===12){
+        block(x+6,y-18,1,9,'#fac173');
+        block(x+7,y-18,9,3,'#e56253');block(x+15,y-17,4,2,'#fa9667')
+      }
     }
     for(let j=0;j<4;j++){
       g.fillStyle=['#4c315c','#312346','#211c38','#11142a'][j];
@@ -3211,7 +3423,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   let lastDraw=0,lastPoll=0,reading=false,fade=0,lastPoint=null,lastWalk=0,lastStep=0;
   let choice=0,roll=[],turn=0,autoAt=0;
   const time=()=>now()+delta;
-  const show=(id,ok)=>{$(id).hidden=!ok};
+  const show=(id,ok)=>{const el=$(id);if(el.hidden===!!ok)el.hidden=!ok};
   const text=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
   const note=window.hoardNote=s=>{text('alert',s);show('alert',true);fade=now()+2500};
   HoardArt.sky($('sky'));
@@ -3225,7 +3437,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   }
   async function send(cmd,here){
     if(!solo)return api('pc/'+cmd);
-    if(cmd.includes('/move/'))return here;
+    if(!cmd.includes('/cross'))return here;
     const i=near(here),s=here.stage;
     const fail=s===0?roll[s]===i:roll[s]!==i;
     return {...here,status:'crossing',x:H.gates[s],y:H.rows[s][i],face:'right',pick:i,
@@ -3273,11 +3485,12 @@ html:not(.dual) .open #stage{margin-left:344px}
       const ms=now(),rtt=ms-start;
       const d=data.now-(ms+start)/2;
       if(!lastSync||Math.abs(delta-d)>1000)delta=d;
-      else if(rtt<250)delta+=.2*(d-delta);
+      else if(rtt<250)delta+=clamp(.15*(d-delta),-4,4);
       link=true;lastSync=ms;
-      if(p===old&&!driver.busy){
-        p=data.focus;line=data.line||[];until=data.until;
-        driver.sync(local(p)?p:null)
+      if(p===old){
+        world=data;until=data.until;
+        p=host?data.party.find(v=>v.code===0):null;
+        driver.sync(p?.status==='ghost'&&data.phase==='play'?{...p,status:'playing'}:p)
       }
       if(second!==data.right){
         second=data.right;layout();
@@ -3296,13 +3509,13 @@ html:not(.dual) .open #stage{margin-left:344px}
     let x=0,y=0;for(const k of held){x+=vectors[k][0];y+=vectors[k][1]}driver.steer(x,y)
   }
   function action(){
-    if(!driver.pos)return;
+    if(!driver.pos||p?.status==='ghost')return;
     if(!driver.action())note('Move closer to a gold marker.');
     else music.cue('tap')
   }
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea')||document.querySelector('dialog[open]'))return;
-    if(!driver.pos)return;
+    if(!driver.pos||driver.committed)return;
     if(vectors[e.code]){e.preventDefault();held.add(e.code);steer()}
     if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)action()}
   });
@@ -3312,7 +3525,7 @@ html:not(.dual) .open #stage{margin-left:344px}
   map.addEventListener('pointerdown',e=>{
     if(!driver.pos)return;
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
-    const b=map.getBoundingClientRect(),x=(e.clientX-b.x)*map.width/b.width+offset,y=(e.clientY-b.y)*270/b.height,s=p.stage;
+    const b=map.getBoundingClientRect(),x=(e.clientX-b.x)*map.width/b.width+offset,y=(e.clientY-b.y)*270/b.height,s=driver.pos.stage;
     const lane=H.rows[s].findIndex(yy=>Math.abs(y-yy)<36);
     if(lane>=0&&x>=H.gates[s]-10){
       if(near(driver.pos)===lane)action();
@@ -3345,11 +3558,67 @@ html:not(.dual) .open #stage{margin-left:344px}
     text('connection',!solo&&!driver.pos?(right?'East':second?'East linked':host?'Scan to join':''):'');
     show('party',!!line.length);text('party',line.length?'Up next   ·   '+line.map(v=>v.name).join('   /   '):'');
   }
-  let rendered=null;
+  const tracks=new Map();
+  let world=null,partyKey='',rendered=null;
+  function partyFrame(n,t,dt){
+    const w=world,team=w.party,stage=w.stage;
+    const members=team.map(v=>{
+      if(v.code===0&&driver.pos&&(v.status==='playing'||v.status==='ghost'))return {...v,...driver.pos,status:v.status,walking:movingPC};
+      let b=tracks.get(v.id);
+      const key=v.stage+'/'+v.status;
+      if(!b||b.key!==key){b={key,x:v.x,y:v.y};tracks.set(v.id,b)}
+      // Follow streamed positions at walking speed between packets. Catch up
+      // after jitter without stuttering to a halt at every sample.
+      const dx=v.x-b.x,dy=v.y-b.y,d=Math.hypot(dx,dy);
+      const k=d===0||dt>.25?1:Math.min(1,dt*(104+Math.max(0,d-10)*9)/d);
+      b.x+=dx*k;b.y+=dy*k;
+      return {...v,x:b.x,y:b.y,walking:Math.abs(dx)+Math.abs(dy)>1}
+    });
+    const won=team.filter(v=>v.status==='won'),final=w.phase==='results',restoring=final&&w.until-n<=3900;
+    const ready=team.filter(v=>v.status==='locked').length,alive=team.filter(v=>v.status!=='ghost').length;
+    const seconds=Math.max(0,Math.ceil((w.deadline-n)/1000));
+    const pc=driver.pos;
+    let message={
+      lobby:team.length?'Waiting for the host to start':'Scan to join the adventure',
+      countdown:'Starting in '+seconds+'…',
+      play:pc?hint(pc)+(near(pc)>=0?' · Space to lock':''):ready+' / '+alive+' locked · '+seconds+'s · Choose on your phone',
+      reveal:'Paths revealed · Watch your color',
+      results:restoring?'Restoring the kingdom…':won.length?'Treasure claimed!':'The guardians keep their gold'
+    }[w.phase];
+    if(!link)message='Reconnecting…';
+    text('chapter','Party '+w.round+'  /  '+(w.phase==='lobby'?team.length+' of 4 ready':stages[stage]));
+    text('objective',message);
+    $('objective').classList.toggle('ready',!!pc&&near(pc)>=0);
+    show('keys',!!pc);show('party',!!team.length);
+    text('connection',right?'East':second?'East linked':'');
+    chapters.forEach((el,i)=>{el.classList.toggle('current',i===stage);el.classList.toggle('done',i<stage||!!won.length)});
+    const h=(team.find(v=>v.code===0)||won[0]||team[0])?.hero??0;
+    if(oldHero!==h||t-oldFace>150){portrait($('face'),h,n/1000);oldHero=h;oldFace=t}
+    const key=team.map(v=>v.id+v.status+v.pick+v.fail).join('/');
+    if(key!==partyKey){
+      partyKey=key;
+      $('party').innerHTML=team.map(v=>{
+        const status={ready:'Ready',countdown:'Ready',playing:'Choosing',locked:'Locked',crossing:paths[stage][v.pick],ghost:'Ghost',lost:'0 coins',won:'10 coins'}[v.status];
+        return '<span style="--tint:'+H.colors[v.seat]+'">P'+(v.seat+1)+' '+H.escape(v.name)+'<small>'+H.escape(status)+'</small></span>'
+      }).join('');
+      for(const id of tracks.keys())if(!team.some(q=>q.id===id))tracks.delete(id)
+    }
+    show('celebrate',final&&!restoring);
+    if(final&&!restoring){
+      text('outcome',won.length?won.map(v=>v.name).join(' · '):'Party defeated');
+      text('award',won.length?'10 coins'+(won.length>1?' each':''):'0 coins')
+    }
+    const focus=won[0]||members.find(v=>v.status==='crossing'&&v.fail&&v.start<=n)||members.find(v=>v.status!=='ghost')||null;
+    music.update(focus,n);
+    HoardArt.paint(map,focus,n,w.until,offset,false,members);
+  }
+  let movingPC=false;
   function frame(t){
     const n=time(),dt=(t-lastDraw)/1000;
     if(solo)advance(n);
-    if(!solo&&!reading&&!driver.busy&&(!lastPoll||t-lastPoll>(link?(p?78:460):900))){lastPoll=t;read()}
+    const left=world?.deadline-n;
+    const delay=world?.phase==='play'||(left>0&&left<220)?62:world?.phase==='lobby'?320:180;
+    if(!solo&&!reading&&(!lastPoll||t-lastPoll>(link?delay:900))){lastPoll=t;read()}
     driver.tick(dt,t);lastDraw=t;
     let q=driver.pos||p;
     if(q?.status==='playing'){
@@ -3362,6 +3631,12 @@ html:not(.dual) .open #stage{margin-left:344px}
     }else rendered=q;
     let moving=q?.status==='playing'&&t-lastWalk<110;
     if(moving&&t-lastStep>210){music.cue('step');lastStep=t}
+    movingPC=moving;
+    if(!solo&&world){
+      partyFrame(n,t,dt);
+      if(fade&&t>=fade){show('alert',false);fade=0}
+      requestAnimationFrame(frame);return
+    }
     music.update(q,n);
     HoardArt.paint(map,rendered,n,until,offset,moving);
     hud(q,n);

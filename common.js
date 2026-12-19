@@ -31,8 +31,9 @@
   }
   // Share the same input, bounds and serialized commands for phone, PC and solo.
   function pilot(exchange,accept,onError){
-    let pos=null,move=[0,0],target=null,busy=false,commit=false,choice=-1,sent=0,dirty=false;
-    function reset(){move=[0,0];target=null;dirty=false;commit=false}
+    let pos=null,move=[0,0],target=null,commit=false,choice=-1,sent=0,dirty=false;
+    let flights=0,locking=false,lastPacket='';
+    function reset(){move=[0,0];target=null;dirty=false;commit=false;lastPacket='';locking=false}
     function sync(p,force=false){
       if(!p||p.status!=='playing'){pos=null;reset();return}
       if(force||!pos||pos.id!==p.id||pos.stage!==p.stage){
@@ -40,10 +41,15 @@
       }
     }
     function point(x,y,auto){
-      if(!pos)return;
+      if(!pos||commit)return;
       const s=pos.stage;let i=rows[s].findIndex(yy=>Math.abs(yy-y)<34);
       if(x>=gates[s]-14&&i>=0){x=gates[s];y=rows[s][i]}
-      target=[clamp(x,left[s],gates[s]),clamp(y,42,228),auto&&i>=0&&x===gates[s]]
+      target=[clamp(x,left[s],gates[s]),clamp(y,42,228),auto&&i>=0&&x===gates[s]?i:-1]
+    }
+    function approach(i,lock=false){
+      if(!pos||commit||rows[pos.stage][i]===undefined)return;
+      // A private phone choice approaches the gate without revealing its row.
+      move=[0,0];target=[gates[pos.stage],pos.y,lock?i:-1]
     }
     function action(i=near(pos)){
       if(!pos||commit||i<0||pos.x<gates[pos.stage]-26||rows[pos.stage][i]===undefined)return false;
@@ -60,7 +66,7 @@
           if(Math.hypot(x,y)<=step){
             pos.x=target[0];pos.y=target[1];dirty=true;
             const auto=target[2];target=null;
-            if(auto)action();x=y=0
+            if(auto>=0)action(auto);x=y=0
           }
         }
         const len=Math.hypot(x,y);
@@ -70,22 +76,23 @@
           dirty=true
         }
       }
-      if(!busy&&(commit||(dirty&&t-sent>=68)))push(t)
+      // WebSocket preserves send order. Allow a small number of moves in
+      // flight so a slow round trip doesn't stall the next step or action.
+      if(!locking&&(commit||(dirty&&flights<3&&t-sent>=60)))push(t)
     }
     async function push(t){
-      busy=true;sent=t;
+      sent=t;
       const here=pos,base=here.id+'/'+here.stage+'/',go=commit;
       dirty=false;
+      const packet=base+'move/'+Math.round(here.x)+'/'+Math.round(here.y)+'/'+here.face;
+      if(!go&&packet===lastPacket)return;
+      lastPacket=packet;flights++;locking=go;
       try{
-        const packet=base+'move/'+Math.round(here.x)+'/'+Math.round(here.y)+'/'+here.face;
-        await exchange(packet,here);
-        if(go&&pos===here){
-          let p=await exchange(base+'cross'+choice,here);
-          if(pos===here){sync(p);accept(p)}
-        }
-      }catch(e){if(pos===here){sync(null);onError(e)}}finally{busy=false}
+        const p=await exchange(packet+(go?'/cross'+choice:''),here);
+        if(pos===here&&(go||p.stage!==here.stage||!['playing','ghost'].includes(p.status))){sync(p);accept(p)}
+      }catch(e){if(pos===here&&(!locking||go)){sync(null);onError(e)}}finally{flights--}
     }
-    return {sync,point,tick,action,steer:(x,y)=>{move=[x,y];if(x||y)target=null},halt:()=>{move=[0,0];target=null},get pos(){return pos},get busy(){return busy}}
+    return {sync,point,approach,tick,action,steer:(x,y)=>{move=[x,y];if(x||y)target=null},halt:()=>{move=[0,0];target=null},get pos(){return pos},get busy(){return flights>0},get committed(){return commit},get queued(){return !!target&&target[2]>=0}}
   }
   // Original stepped wordmark with a burnished gold face and claret extrusion.
   function logo(c){
